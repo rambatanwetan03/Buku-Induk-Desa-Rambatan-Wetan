@@ -256,6 +256,9 @@ Chart.register(ChartDataLabels);
         <button onclick="showPage('laporan')" id="btn-laporan" class="menu-btn-admin menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
           <i class="fa-solid fa-file-invoice text-desa-400"></i> Laporan & Sinkronisasi
         </button>
+        <button onclick="showPage('backupRestore')" id="btn-backupRestore" class="menu-btn-admin menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-shield-halved text-desa-400"></i> Backup Data & Restore
+        </button>
       </nav>
 
       <!-- BAGIAN BAWAH SIDEBAR (Profil & Opsi Login/Logout) -->
@@ -673,40 +676,80 @@ Chart.register(ChartDataLabels);
           </div>
         </section>
 
+        <!-- BACKUP AND RESTORE PAGE -->
+        <section id="backupRestore" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-2">
+            <div>
+              <h2 class="text-xl md:text-2xl font-bold text-slate-800">Backup Data & Restore</h2>
+              <p class="text-sm text-slate-500 mt-1">Cadangkan data penduduk dan mutasi, atau pulihkan dari file backup JSON.</p>
+            </div>
+            <div class="text-xs text-slate-500">Disarankan melakukan backup secara berkala.</div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 md:p-6 space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-cloud-arrow-down text-lg"></i></div>
+                <div>
+                  <h3 class="font-bold text-lg text-slate-800">Backup Data</h3>
+                  <p class="text-xs text-slate-500">Unduh salinan data dalam format JSON.</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                  <div class="text-xs text-slate-500">Data Penduduk</div>
+                  <div id="backupPendudukCount" class="text-2xl font-bold text-slate-800">0</div>
+                </div>
+                <div class="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                  <div class="text-xs text-slate-500">Data Mutasi</div>
+                  <div id="backupMutasiCount" class="text-2xl font-bold text-slate-800">0</div>
+                </div>
+              </div>
+              <div class="rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-xs text-emerald-800">
+                File backup berisi data penduduk dan mutasi yang sedang dimuat di aplikasi. Simpan file di tempat aman dan batasi akses karena memuat data pribadi warga.
+              </div>
+              <button onclick="backupJSON()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-4 py-3 rounded-xl flex items-center justify-center gap-2 transition-colors">
+                <i class="fa-solid fa-download"></i> Unduh Backup JSON
+              </button>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 md:p-6 space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center"><i class="fa-solid fa-rotate-left text-lg"></i></div>
+                <div>
+                  <h3 class="font-bold text-lg text-slate-800">Restore Data</h3>
+                  <p class="text-xs text-slate-500">Pulihkan data dari file backup JSON sebelumnya.</p>
+                </div>
+              </div>
+              <div class="rounded-lg border border-amber-100 bg-amber-50 p-3 text-xs text-amber-800">
+                Restore akan menggabungkan atau memperbarui data berdasarkan ID. Data di Supabase yang tidak ada di file backup tidak akan dihapus. Lakukan backup terbaru sebelum restore.
+              </div>
+              <div class="space-y-2">
+                <label class="block text-sm font-semibold text-slate-700" for="restoreFile">Pilih file backup JSON</label>
+                <input type="file" id="restoreFile" accept=".json,application/json" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-amber-600 file:px-4 file:py-2.5 file:font-semibold file:text-white hover:file:bg-amber-700" onchange="restoreJSON(event)">
+                <span id="restoreFileName" class="block text-xs text-slate-500">Belum ada file dipilih</span>
+              </div>
+              <div class="text-xs text-slate-500"><i class="fa-solid fa-circle-info mr-1"></i>Pastikan file berasal dari aplikasi Buku Induk Warga dan tidak diubah secara manual.</div>
+            </div>
+          </div>
+        </section>
+
         <!-- REPORT AND SYNCHRONIZATION PAGE -->
         <section id="laporan" class="page hidden p-4 md:p-8 space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             
-            <!-- EXPORT/IMPORT PANEL -->
-            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4 md:p-6 space-y-4">
+            <!-- SHORTCUT BACKUP RESTORE -->
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4 md:p-6 space-y-3">
               <h3 class="font-bold text-base md:text-lg text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-file-excel text-green-600"></i> Ekspor & Impor Data
+                <i class="fa-solid fa-shield-halved text-emerald-600"></i> Backup Data & Restore
               </h3>
-              <p class="text-xs text-slate-500">Gunakan fitur ini untuk membuat backup data lokal dalam bentuk file Excel atau JSON, serta melakukan restore data.</p>
-              
-              <div class="flex flex-wrap gap-2 pt-1.5">
-                <button onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
-                  <i class="fa-solid fa-file-excel"></i> Ekspor Excel
-                </button>
-                <button onclick="exportPDF()" class="bg-red-600 hover:bg-red-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
-                  <i class="fa-solid fa-file-pdf"></i> Ekspor PDF
-                </button>
-                <button onclick="backupJSON()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
-                  <i class="fa-solid fa-download"></i> Ekspor Backup
-                </button>
-              </div>
-              
-              <hr class="border-slate-100 my-4">
-              
-              <div class="space-y-2">
-                <label class="block text-xs md:text-sm font-semibold text-slate-700">Impor / Pulihkan dari File JSON</label>
-                <div class="flex items-center gap-2">
-                  <input type="file" id="restoreFile" accept=".json" class="hidden" onchange="restoreJSON(event)">
-                  <label for="restoreFile" class="bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors">
-                    <i class="fa-solid fa-upload"></i> Pilih File JSON
-                  </label>
-                  <span id="restoreFileName" class="text-[11px] md:text-xs text-slate-400 truncate max-w-[150px] md:max-w-none">Belum ada file dipilih</span>
-                </div>
+              <p class="text-xs text-slate-500">Pencadangan dan pemulihan data tersedia pada menu khusus agar lebih mudah ditemukan.</p>
+              <button onclick="showPage('backupRestore')" class="bg-emerald-700 hover:bg-emerald-800 text-white font-medium text-xs md:text-sm px-4 py-2.5 rounded-lg inline-flex items-center gap-2">
+                <i class="fa-solid fa-arrow-right"></i> Buka Backup Data & Restore
+              </button>
+              <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                <button onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white font-medium text-xs px-3 py-2 rounded-lg inline-flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Ekspor Excel</button>
+                <button onclick="exportPDF()" class="bg-red-600 hover:bg-red-700 text-white font-medium text-xs px-3 py-2 rounded-lg inline-flex items-center gap-2"><i class="fa-solid fa-file-pdf"></i> Ekspor PDF</button>
               </div>
             </div>
 
@@ -1654,6 +1697,7 @@ roleData.nama;
       const btnMutasiManual = document.getElementById('btnCatatMutasiManual');
       const bannerWarga = document.getElementById('bannerWarga');
       const navLaporan = document.getElementById('btn-laporan');
+      const navBackupRestore = document.getElementById('btn-backupRestore');
       const actionHeaders = document.querySelectorAll('.header-action');
       const btnSidebarLogin = document.getElementById('btnSidebarLogin');
       const btnSidebarLogout = document.getElementById('btnSidebarLogout');
@@ -1664,6 +1708,7 @@ roleData.nama;
         if(btnMutasiManual) btnMutasiManual.classList.add('hidden');
         if(bannerWarga) bannerWarga.classList.remove('hidden');
         if(navLaporan) navLaporan.classList.add('hidden');
+        if(navBackupRestore) navBackupRestore.classList.add('hidden');
         actionHeaders.forEach(el => el.classList.add('hidden'));
         
         if(btnSidebarLogin) btnSidebarLogin.classList.remove('hidden');
@@ -1673,6 +1718,7 @@ roleData.nama;
         if(btnMutasiManual) btnMutasiManual.classList.remove('hidden');
         if(bannerWarga) bannerWarga.classList.add('hidden');
         if(navLaporan) navLaporan.classList.remove('hidden');
+        if(navBackupRestore) navBackupRestore.classList.remove('hidden');
         actionHeaders.forEach(el => el.classList.remove('hidden'));
         
         if(btnSidebarLogin) btnSidebarLogin.classList.add('hidden');
@@ -1945,6 +1991,7 @@ async function saveSupabaseSettings() {
       else if (id === "pekerjaanData") renderPekerjaanData();
       else if (id === "statusPekerjaanData") renderStatusPekerjaanData();
       else if (id === "umurData") renderUmurData();
+      else if (id === "backupRestore") updateBackupRestoreSummary();
       applyAllTablePagination();
 
       document.querySelectorAll('.menu-btn').forEach(btn => {
@@ -3938,6 +3985,14 @@ function updateChartData() {
       });
     }
 
+    // Ringkasan pada halaman Backup & Restore
+    function updateBackupRestoreSummary() {
+      const p = document.getElementById('backupPendudukCount');
+      const m = document.getElementById('backupMutasiCount');
+      if (p) p.textContent = (Array.isArray(dataset) ? dataset.length : 0).toLocaleString('id-ID');
+      if (m) m.textContent = (Array.isArray(mutasiData) ? mutasiData.length : 0).toLocaleString('id-ID');
+    }
+
     // Backup JSON
     function backupJSON() {
       if (sessionStorage.getItem('desa_user_role') === 'Warga') {
@@ -3948,7 +4003,11 @@ function updateChartData() {
       const backupData = {
         meta: {
           app: "Buku Induk Penduduk Desa",
-          exported_at: new Date().toISOString()
+          village: "Rambatan wEtan",
+          format_version: 2,
+          exported_at: new Date().toISOString(),
+          total_penduduk: Array.isArray(dataset) ? dataset.length : 0,
+          total_mutasi: Array.isArray(mutasiData) ? mutasiData.length : 0
         },
         penduduk: dataset,
         mutasi: mutasiData
@@ -3957,10 +4016,14 @@ function updateChartData() {
       const dataStr = JSON.stringify(backupData, null, 2);
       const blob = new Blob([dataStr], { type: 'application/json' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `backup_buku_induk_${new Date().toISOString().split('T')[0]}.json`;
+      const objectUrl = URL.createObjectURL(blob);
+      a.href = objectUrl;
+      a.download = `backup_buku_induk_rambatan_wetan_${new Date().toISOString().replace(/[:.]/g, '-').split('T')[0]}.json`;
+      document.body.appendChild(a);
       a.click();
-      showToast('Ekspor file backup JSON berhasil!', 'success');
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      showToast(`Backup berhasil diunduh: ${dataset.length} penduduk dan ${mutasiData.length} mutasi.`, 'success');
     }
 
     // Restore JSON dengan validasi sebelum mengubah data aktif.
@@ -4024,7 +4087,8 @@ function updateChartData() {
           if (importedPReady.length) await upsertRowsInBatches('penduduk', importedPReady, 100);
           if (importedMReady.length) await upsertRowsInBatches('mutasi_desa', importedMReady, 100);
           await loadData();
-          showToast(`Impor berhasil: ${importedPReady.length} penduduk dan ${importedMReady.length} mutasi.`, 'success');
+          updateBackupRestoreSummary();
+          showToast(`Restore berhasil: ${importedPReady.length} penduduk dan ${importedMReady.length} mutasi.`, 'success');
         } else {
           dataset = importedPReady.map(row => ({ ...row, _age: getAge(row.tanggal) }));
           mutasiData = importedMReady;
@@ -4034,7 +4098,8 @@ function updateChartData() {
           renderKK();
           renderMutasi();
           updateDashboard();
-          showToast('Impor lokal berhasil. Hubungkan Supabase untuk mengirim data ke cloud.', 'success');
+          updateBackupRestoreSummary();
+          showToast('Restore lokal berhasil. Hubungkan Supabase untuk mengirim data ke cloud.', 'success');
         }
       } catch (err) {
         console.error('Impor JSON gagal:', err);
