@@ -2092,53 +2092,71 @@ function saveLocalStorage() {
     localStorage.setItem('mutasi_desa', JSON.stringify(mutasiData));
 }
 
+// Upload bertahap agar payload besar tidak gagal sekaligus.
+async function upsertRowsInBatches(tableName, rows, batchSize = 100) {
+    const total = rows.length;
+    for (let start = 0; start < total; start += batchSize) {
+        const batch = rows.slice(start, start + batchSize);
+        const { error } = await supabaseClient
+            .from(tableName)
+            .upsert(batch, { onConflict: "id" });
+        if (error) {
+            const firstRow = start + 1;
+            const lastRow = Math.min(start + batch.length, total);
+            throw new Error(`${tableName}: gagal pada kelompok baris ${firstRow}-${lastRow}. ${error.message || error.details || "Kesalahan Supabase"}`);
+        }
+    }
+}
+
+function preparePendudukRows(rows) {
+    return rows.map((row, index) => {
+        if (!row || typeof row !== "object" || Array.isArray(row)) {
+            throw new Error(`Data penduduk baris ${index + 1} bukan objek yang valid.`);
+        }
+        const clean = { ...row };
+        // _age hanya data bantu di browser, bukan kolom tabel Supabase.
+        delete clean._age;
+        if (typeof hasStatusPekerjaanColumn !== "undefined" && !hasStatusPekerjaanColumn) {
+            delete clean.statusPekerjaan;
+        }
+        if (!clean.id) {
+            throw new Error(`ID penduduk pada baris ${index + 1} kosong. File backup perlu diperbaiki terlebih dahulu.`);
+        }
+        if (clean.nik !== undefined && clean.nik !== null) clean.nik = String(clean.nik).trim();
+        if (clean.kk !== undefined && clean.kk !== null) clean.kk = String(clean.kk).trim();
+        return clean;
+    });
+}
+
 async function syncLocalToSupabase() {
-
-    if (!isConnected || !supabaseClient) return;
-
+    if (!isConnected || !supabaseClient) {
+        showToast("Supabase belum terhubung. Data lokal tidak dikirim.", "error");
+        return false;
+    }
     const btn = document.getElementById("btnSyncToCloud");
-
     if (btn) {
         btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Menyinkronkan...`;
         btn.disabled = true;
     }
-
     try {
-
-        const localP = JSON.parse(localStorage.getItem("buku_induk")) || [];
-        const localM = JSON.parse(localStorage.getItem("mutasi_desa")) || [];
-
-        if (localP.length) {
-            const { error } = await supabaseClient
-                .from("penduduk")
-                .upsert(localP);
-
-            if (error) throw error;
-        }
-
-        if (localM.length) {
-            const { error } = await supabaseClient
-                .from("mutasi_desa")
-                .upsert(localM);
-
-            if (error) throw error;
-        }
-
-        showToast("Sinkronisasi data berhasil!", "success");
+        const localP = JSON.parse(localStorage.getItem("buku_induk") || "[]");
+        const localM = JSON.parse(localStorage.getItem("mutasi_desa") || "[]");
+        if (!Array.isArray(localP) || !Array.isArray(localM)) throw new Error("Struktur data lokal tidak valid.");
+        const cleanP = preparePendudukRows(localP);
+        if (cleanP.length) await upsertRowsInBatches("penduduk", cleanP, 100);
+        if (localM.length) await upsertRowsInBatches("mutasi_desa", localM, 100);
+        showToast(`Sinkronisasi selesai: ${cleanP.length} penduduk dan ${localM.length} mutasi.`, "success");
         await loadData();
-
+        return true;
     } catch (err) {
-
-        console.error(err);
-        showToast("Gagal mengupload beberapa baris data.", "error");
-
+        console.error("Sinkronisasi Supabase gagal:", err);
+        showToast(err.message || "Gagal menyinkronkan data. Periksa Console untuk detail.", "error");
+        return false;
     } finally {
-
         if (btn) {
             btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Upload Data Lokal ke Cloud`;
             btn.disabled = false;
         }
-
     }
 }
 
@@ -3945,61 +3963,85 @@ function updateChartData() {
       showToast('Ekspor file backup JSON berhasil!', 'success');
     }
 
-    // Restore JSON
-    function restoreJSON(event) {
+    // Restore JSON dengan validasi sebelum mengubah data aktif.
+    async function restoreJSON(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
       if (sessionStorage.getItem('desa_user_role') === 'Warga') {
         showToast('Akses ditolak: Pengunjung tidak diizinkan memulihkan data.', 'error');
+        event.target.value = '';
         return;
       }
+      const nameEl = document.getElementById('restoreFileName');
+      if (nameEl) nameEl.innerText = file.name;
 
-      const file = event.target.files[0];
-      if (!file) return;
+      try {
+        const textContent = await file.text();
+        const parsed = JSON.parse(textContent);
+        let importedP = [];
+        let importedM = [];
 
-      document.getElementById('restoreFileName').innerText = file.name;
-
-      const reader = new FileReader();
-      reader.onload = async function(e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          
-          let importedP = [];
-          let importedM = [];
-
-          if (Array.isArray(parsed)) {
-            importedP = parsed;
-          } else if (parsed.penduduk) {
-            importedP = parsed.penduduk;
-            importedM = parsed.mutasi || [];
-          }
-
-          if (importedP.length === 0 && importedM.length === 0) {
-            showToast('File JSON kosong atau tidak sesuai struktur data.', 'error');
-            return;
-          }
-
-          if(confirm(`Apakah Anda yakin ingin memulihkan ${importedP.length} data penduduk & ${importedM.length} data mutasi? Ini akan menimpa data yang saat ini ada.`)) {
-            dataset = importedP;
-            mutasiData = importedM;
-            
-            saveLocalStorage();
-            
-            if (isConnected && supabaseClient) {
-              await syncLocalToSupabase();
-            } else {
-              renderTable();
-              renderDPT(); // Memuat ulang DPT hasil restore
-              renderKK();
-              renderMutasi();
-              updateDashboard();
-              showToast('Restorasi data lokal berhasil dilakukan!', 'success');
-            }
-          }
-        } catch (err) {
-          console.error(err);
-          showToast('Gagal memproses file JSON. Format rusak.', 'error');
+        if (Array.isArray(parsed)) {
+          importedP = parsed;
+        } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.penduduk)) {
+          importedP = parsed.penduduk;
+          importedM = Array.isArray(parsed.mutasi) ? parsed.mutasi : [];
+        } else {
+          throw new Error('Struktur JSON tidak dikenali. Gunakan file backup yang berisi array penduduk atau properti penduduk dan mutasi.');
         }
-      };
-      reader.readAsText(file);
+        if (!importedP.length && !importedM.length) throw new Error('File JSON tidak berisi data penduduk maupun mutasi.');
+        if (importedP.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Ada baris penduduk yang formatnya tidak valid.');
+        if (importedM.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Ada baris mutasi yang formatnya tidak valid.');
+
+        // Tolak NIK ganda di dalam file, tetapi nomor KK boleh sama antaranggota keluarga.
+        const nikMap = new Map();
+        importedP.forEach((row, i) => {
+          const nik = String(row.nik ?? '').trim();
+          if (nik) {
+            if (nikMap.has(nik)) throw new Error(`NIK ganda di dalam file: ${nik} (baris ${nikMap.get(nik)} dan ${i + 1}).`);
+            nikMap.set(nik, i + 1);
+          }
+          if (row.id === undefined || row.id === null || String(row.id).trim() === '') {
+            throw new Error(`ID penduduk kosong pada baris ${i + 1}.`);
+          }
+        });
+
+        const importedPReady = preparePendudukRows(importedP);
+        const importedMReady = importedM.map((row, i) => {
+          const clean = { ...row };
+          if (!clean.id) throw new Error(`ID mutasi kosong pada baris ${i + 1}.`);
+          return clean;
+        });
+
+        const proceed = confirm(
+          `File valid. Ditemukan ${importedPReady.length} data penduduk dan ${importedMReady.length} data mutasi.\n\n` +
+          `Jika Supabase terhubung, data akan dikirim bertahap dan digabung/diperbarui berdasarkan ID. Data cloud yang tidak ada di file TIDAK dihapus. Lanjutkan?`
+        );
+        if (!proceed) return;
+
+        if (isConnected && supabaseClient) {
+          // Jangan mengganti cache lokal sampai seluruh batch berhasil.
+          if (importedPReady.length) await upsertRowsInBatches('penduduk', importedPReady, 100);
+          if (importedMReady.length) await upsertRowsInBatches('mutasi_desa', importedMReady, 100);
+          await loadData();
+          showToast(`Impor berhasil: ${importedPReady.length} penduduk dan ${importedMReady.length} mutasi.`, 'success');
+        } else {
+          dataset = importedPReady.map(row => ({ ...row, _age: getAge(row.tanggal) }));
+          mutasiData = importedMReady;
+          saveLocalStorage();
+          renderTable();
+          renderDPT();
+          renderKK();
+          renderMutasi();
+          updateDashboard();
+          showToast('Impor lokal berhasil. Hubungkan Supabase untuk mengirim data ke cloud.', 'success');
+        }
+      } catch (err) {
+        console.error('Impor JSON gagal:', err);
+        showToast(`Impor gagal: ${err.message || 'Format file tidak valid.'}`, 'error');
+      } finally {
+        if (event?.target) event.target.value = '';
+      }
     }
   </script>
 
