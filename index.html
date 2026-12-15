@@ -1,0 +1,4110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buku Induk Penduduk Desa</title>
+
+  <!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- FontAwesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Chart Data Labels -->
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+
+<script>
+Chart.register(ChartDataLabels);
+</script>
+
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- XLSX -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- html2pdf -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<!-- Flatpickr -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            desa: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- CSS Tambahan untuk Presisi Tampilan Responsif -->
+  <style>
+
+    .chart-card {
+      background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    }
+    .chart-card h3 i {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:30px; height:30px; border-radius:9px; background:#ecfdf5;
+      color:#059669; font-size:13px; flex-shrink:0;
+    }
+    .chart-card canvas { max-width:100%; }
+    /* Sembunyikan scrollbar bawaan browser pada menu horizontal geser di HP */
+    .scrollbar-none::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-none {
+      -ms-overflow-style: none;  /* IE dan Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+
+    /* Pagination tabel agar halaman tidak memanjang */
+    .table-pagination {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      padding:12px 16px;
+      border-top:1px solid #e2e8f0;
+      background:#f8fafc;
+    }
+    .table-pagination .page-info {
+      font-size:11px;
+      color:#64748b;
+    }
+    .table-pagination .page-buttons {
+      display:flex;
+      align-items:center;
+      gap:4px;
+      flex-wrap:wrap;
+    }
+    .table-pagination button {
+      min-width:32px;
+      height:32px;
+      padding:0 9px;
+      border:1px solid #cbd5e1;
+      border-radius:7px;
+      background:#fff;
+      color:#475569;
+      font-size:11px;
+      font-weight:600;
+      cursor:pointer;
+    }
+    .table-pagination button:hover:not(:disabled) {
+      background:#ecfdf5;
+      border-color:#6ee7b7;
+      color:#047857;
+    }
+    .table-pagination button.active {
+      background:#059669;
+      border-color:#059669;
+      color:#fff;
+    }
+    .table-pagination button:disabled {
+      opacity:.45;
+      cursor:not-allowed;
+    }
+    @media (max-width:640px) {
+      .table-pagination { justify-content:center; }
+      .table-pagination .page-info { width:100%; text-align:center; }
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 font-sans text-slate-800 min-h-screen overflow-hidden">
+
+  <!-- LOGIN LAYOUT (Sekarang berfungsi sebagai POP-UP MODAL yang tersembunyi secara default) -->
+  <div id="loginLayout" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 md:p-8 border border-slate-100 space-y-6 relative">
+      
+      <!-- Tombol Tutup Pop-up Login -->
+      <button onclick="closeLoginModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition-colors">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="text-center">
+        <div class="inline-flex p-4 bg-desa-50 text-desa-600 rounded-full text-3xl mb-3">
+          <i class="fa-solid fa-building-user text-desa-600"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">Login Administrator</h2>
+        <p class="text-xs text-slate-500 mt-1">Sistem Buku Induk Desa Rambatan Wetan</p>
+      </div>
+      
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Username</label>
+          <div class="relative">
+            <input id="loginUsername" type="text" onkeydown="if(event.key === 'Enter') handleLoginSubmit()" placeholder="Masukkan Username" class="w-full border border-slate-300 rounded-lg py-2.5 pl-10 pr-4 focus:ring-2 focus:ring-desa-500 focus:outline-none text-sm">
+            <i class="fa-solid fa-user absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+          </div>
+        </div>
+        
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Password</label>
+          <div class="relative">
+            <input id="loginPassword" type="password" onkeydown="if(event.key === 'Enter') handleLoginSubmit()" placeholder="Masukkan Password" class="w-full border border-slate-300 rounded-lg py-2.5 pl-10 pr-10 focus:ring-2 focus:ring-desa-500 focus:outline-none text-sm">
+            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+            <button onclick="toggleLoginPassword()" type="button" class="absolute right-3 top-2.5 p-1 text-slate-400 hover:text-slate-600 focus:outline-none" title="Buka/Tutup Password">
+              <i id="eyeIcon" class="fa-solid fa-eye text-sm"></i>
+            </button>
+          </div>
+        </div>
+        
+        <div id="loginError" class="hidden text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100 flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span id="loginErrorMsg">Username atau Password salah!</span>
+        </div>
+        
+        <button onclick="handleLoginSubmit()" class="w-full bg-desa-600 hover:bg-desa-700 text-white font-semibold py-3 rounded-lg text-sm transition-colors shadow-md shadow-desa-900/10 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> Verifikasi & Masuk
+        </button>
+      </div>
+      
+      <div class="text-center text-[11px] text-slate-400">
+        Sistem Informasi Administrasi Desa &copy; 2026
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP LAYOUT (Langsung aktif sejak awal) -->
+  <div id="appLayout" class="flex flex-col md:flex-row h-screen w-screen overflow-hidden">
+
+    <!-- SIDEBAR (Menu Atas di HP, Menu Kiri di PC) -->
+    <aside class="w-full md:w-72 bg-desa-900 text-white flex flex-col shadow-xl z-20 flex-shrink-0">
+      <div class="p-4 md:p-5 border-b border-desa-800 flex items-center justify-between md:block">
+        <div>
+          <h1 class="text-lg md:text-xl font-bold flex items-center gap-2">
+            <i class="fa-solid fa-book-open text-desa-400"></i>
+            <span>BUKU INDUK</span>
+          </h1>
+          <p class="text-[10px] md:text-xs opacity-70 mt-0.5 md:mt-1">
+            Penduduk Desa Rambatan Wetan
+          </p>
+        </div>
+      </div>
+
+      <!-- Connection Status Banner -->
+      <div id="statusBanner" class="px-4 py-2 md:px-5 md:py-2 text-[10px] md:text-xs flex items-center bg-yellow-600/30 text-yellow-200 border-b border-desa-800">
+        <span class="flex items-center gap-1.5">
+          <span class="h-2 w-2 rounded-full bg-yellow-400 animate-pulse"></span>
+          Memeriksa Koneksi...
+        </span>
+      </div>
+
+      <!-- Navigasi Menu: Swipe-Scroll horizontal di HP, List vertikal di PC -->
+      <nav class="flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible md:overflow-y-auto p-2.5 md:p-4 gap-1.5 md:space-y-1 scrollbar-none flex-shrink-0 md:flex-1">
+        <button onclick="showPage('dashboard')" id="btn-dashboard" class="menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors bg-desa-800 text-white font-medium text-xs md:text-sm">
+          <i class="fa-solid fa-chart-line text-desa-400"></i> Dashboard
+        </button>
+
+        <button onclick="showPage('penduduk')" id="btn-penduduk" class="menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-users text-desa-400"></i> Data Penduduk
+        </button>
+
+        <button onclick="showPage('dpt')" id="btn-dpt" class="menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-check-to-slot text-desa-400"></i> Daftar Pemilih (DPT)
+        </button>
+
+        <button onclick="showPage('mutasi')" id="btn-mutasi" class="menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-right-left text-desa-400"></i> Mutasi Penduduk
+        </button>
+
+        <button onclick="showPage('kk')" id="btn-kk" class="menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-house-user text-desa-400"></i> Kartu Keluarga
+        </button>
+
+        <div class="my-1 border-t border-desa-800"></div>
+        <button onclick="showPage('pendidikanData')" id="btn-pendidikanData" class="menu-btn menu-btn-admin whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-graduation-cap text-desa-400"></i> Data Pendidikan
+        </button>
+        <button onclick="showPage('pekerjaanData')" id="btn-pekerjaanData" class="menu-btn menu-btn-admin whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-briefcase text-desa-400"></i> Data Pekerjaan
+        </button>
+        <button onclick="showPage('statusPekerjaanData')" id="btn-statusPekerjaanData" class="menu-btn menu-btn-admin whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-user-tie text-desa-400"></i> Status Pekerjaan
+        </button>
+        <button onclick="showPage('umurData')" id="btn-umurData" class="menu-btn menu-btn-admin whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-people-group text-desa-400"></i> Kelompok Umur
+        </button>
+
+        <!-- Menu laporan (Tersembunyi otomatis jika berstatus Warga) -->
+        <button onclick="showPage('laporan')" id="btn-laporan" class="menu-btn-admin menu-btn whitespace-nowrap text-left px-3.5 py-2 md:p-3 rounded-lg flex items-center gap-2 md:gap-3 transition-colors text-slate-300 hover:bg-desa-800 hover:text-white text-xs md:text-sm">
+          <i class="fa-solid fa-file-invoice text-desa-400"></i> Laporan & Sinkronisasi
+        </button>
+      </nav>
+
+      <!-- BAGIAN BAWAH SIDEBAR (Profil & Opsi Login/Logout) -->
+      <div class="p-3 md:p-4 border-t border-desa-800 bg-desa-950 flex flex-row md:flex-col items-center md:items-stretch justify-between md:justify-start gap-3 flex-shrink-0">
+        <div class="flex items-center">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-desa-700 flex items-center justify-center font-bold text-sm flex-shrink-0" id="operatorInitial">
+              WD
+            </div>
+            <div>
+              <div class="text-xs font-semibold" id="operatorName">Warga Desa</div>
+              <div class="text-[10px] opacity-60" id="operatorSub">Pengunjung Publik</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- BUTTON LOGIN/LOGOUT OPERATOR DI BAGIAN BAWAH -->
+        <div class="flex-shrink-0 md:w-full">
+          <button id="btnSidebarLogout" onclick="handleLogout()" class="hidden w-full border border-desa-800 hover:border-red-500 hover:text-red-300 text-slate-400 rounded-lg py-1.5 md:py-2 px-3 text-[10px] md:text-xs font-semibold items-center justify-center gap-2 transition-colors">
+            <i class="fa-solid fa-power-off"></i> Keluar Sistem
+          </button>
+          <button id="btnSidebarLogin" onclick="openLoginModal()" class="w-full bg-desa-600 hover:bg-desa-700 text-white rounded-lg py-1.5 md:py-2.5 px-3 text-[10px] md:text-xs font-semibold flex items-center justify-center gap-1.5 md:gap-2 transition-all shadow-md shadow-desa-950/25">
+            <i class="fa-solid fa-right-to-bracket"></i> Masuk Admin
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <div class="flex-1 flex flex-col min-h-0 overflow-y-auto">
+      
+      <!-- HEADER -->
+      <header class="bg-white border-b border-slate-200 p-4 md:px-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:gap-4 flex-shrink-0">
+        <div>
+          <h2 class="text-lg md:text-2xl font-bold text-slate-800">Buku Induk Kependudukan</h2>
+          <p class="text-[11px] md:text-sm text-slate-500">Sistem Administrasi dan Analitik Penduduk Desa Mandiri</p>
+        </div>
+        <div class="flex gap-2 w-full sm:w-auto" id="btnTambahPendudukContainer">
+          <button onclick="openModal()" class="flex-1 sm:flex-initial bg-desa-600 hover:bg-desa-700 text-white font-medium px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 text-xs md:text-sm transition-shadow shadow-sm">
+            <i class="fa-solid fa-plus"></i> Tambah Penduduk
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN BODY PAGES -->
+      <main class="flex-1">
+
+        <!-- BANNER KHUSUS WARGA / PUBLIC -->
+        <div id="bannerWarga" class="bg-emerald-50 border-b border-emerald-100 px-4 md:px-6 py-2.5 text-xs md:text-sm text-emerald-800 flex items-center gap-2 md:gap-3">
+          <i class="fa-solid fa-circle-info text-emerald-600 text-sm md:text-base flex-shrink-0"></i>
+          <span>Anda sedang masuk sebagai <strong>Warga/Pengunjung</strong> (Mode Lihat Data). Beberapa informasi data sensitif disensor untuk keamanan privasi kependudukan.</span>
+        </div>
+
+        <!-- DASHBOARD PAGE -->
+        <section id="dashboard" class="page p-4 md:p-8 space-y-6">
+          <!-- STATS CARDS (Grid 2 Kolom di HP, 3 Kolom di Tablet, 5 Kolom di PC) -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
+            <div class="bg-white rounded-xl p-4 md:p-5 border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
+              <div class="p-2.5 md:p-3 bg-desa-50 text-desa-600 rounded-lg text-lg md:text-2xl flex-shrink-0"><i class="fa-solid fa-users"></i></div>
+              <div>
+                <div class="text-[10px] md:text-xs text-slate-500 font-medium uppercase tracking-wider">Total Penduduk</div>
+                <div id="totalPenduduk" class="text-xl md:text-3xl font-bold text-slate-800">0</div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 md:p-5 border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
+              <div class="p-2.5 md:p-3 bg-blue-50 text-blue-600 rounded-lg text-lg md:text-2xl flex-shrink-0"><i class="fa-solid fa-mars"></i></div>
+              <div>
+                <div class="text-[10px] md:text-xs text-slate-500 font-medium uppercase tracking-wider">Laki-Laki</div>
+                <div id="totalLaki" class="text-xl md:text-3xl font-bold text-slate-800">0</div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 md:p-5 border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
+              <div class="p-2.5 md:p-3 bg-pink-50 text-pink-600 rounded-lg text-lg md:text-2xl flex-shrink-0"><i class="fa-solid fa-venus"></i></div>
+              <div>
+                <div class="text-[10px] md:text-xs text-slate-500 font-medium uppercase tracking-wider">Perempuan</div>
+                <div id="totalPerempuan" class="text-xl md:text-3xl font-bold text-slate-800">0</div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 md:p-5 border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
+              <div class="p-2.5 md:p-3 bg-orange-50 text-orange-600 rounded-lg text-lg md:text-2xl flex-shrink-0"><i class="fa-solid fa-id-card"></i></div>
+              <div>
+                <div class="text-[10px] md:text-xs text-slate-500 font-medium uppercase tracking-wider">Total KK</div>
+                <div id="totalKK" class="text-xl md:text-3xl font-bold text-slate-800">0</div>
+              </div>
+            </div>
+
+            <!-- KARTU WAJIB PILIH DPT -->
+            <div class="bg-white rounded-xl p-4 md:p-5 border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4 col-span-2 sm:col-span-1">
+              <div class="p-2.5 md:p-3 bg-emerald-50 text-emerald-600 rounded-lg text-lg md:text-2xl flex-shrink-0"><i class="fa-solid fa-square-poll-vertical"></i></div>
+              <div>
+                <div class="text-[10px] md:text-xs text-slate-500 font-medium uppercase tracking-wider">Pemilih (17+)</div>
+                <div id="totalPemilih" class="text-xl md:text-3xl font-bold text-slate-800">0</div>
+              </div>
+            </div>
+          </div>
+
+         <!-- CHARTS SECTION -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
+
+    <!-- Jenis Kelamin -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-venus-mars text-desa-500"></i>
+            Distribusi Jenis Kelamin
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartJK"></canvas>
+        </div>
+    </div>
+
+    <!-- Agama -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-mosque text-desa-500"></i>
+            Distribusi Agama
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartAgama"></canvas>
+        </div>
+    </div>
+
+    <!-- DPT -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-check-to-slot text-desa-500"></i>
+            Hak Pilih DPT
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartDPT"></canvas>
+        </div>
+    </div>
+
+    <!-- Dusun -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-map-location-dot text-desa-500"></i>
+            Distribusi Dusun
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartDusun"></canvas>
+        </div>
+    </div>
+
+    <!-- Pendidikan -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-graduation-cap text-desa-500"></i>
+            Pendidikan
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartPendidikan"></canvas>
+        </div>
+    </div>
+
+    <!-- Kelompok Umur -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-users text-desa-500"></i>
+            Kelompok Umur
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartUmur"></canvas>
+        </div>
+    </div>
+
+    <!-- Status Kawin -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-ring text-desa-500"></i>
+            Status Perkawinan
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartStatus"></canvas>
+        </div>
+    </div>
+
+    <!-- Pekerjaan -->
+    <div class="chart-card bg-white p-5 md:p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow min-w-0">
+        <h3 class="font-semibold text-sm md:text-base text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-briefcase text-desa-500"></i>
+            Pekerjaan
+        </h3>
+        <div class="relative h-60 md:h-64">
+            <canvas id="chartPekerjaan"></canvas>
+        </div>
+    </div>
+
+</div>
+        </section>
+
+        <!-- DATA PENDUDUK PAGE -->
+        
+    <!-- PENCARIAN GLOBAL -->
+    <div id="globalSearchBar" class="sticky top-0 z-30 px-4 md:px-8 pt-4 md:pt-6 bg-slate-100">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 md:p-4">
+        <div class="relative">
+          <input type="text" id="globalSearchInput"
+            placeholder="Cari NIK, KK, nama, dusun, pekerjaan, RT/RW..."
+            autocomplete="off"
+            class="w-full border border-slate-300 rounded-lg py-2.5 pl-10 pr-10 text-xs md:text-sm focus:ring-2 focus:ring-desa-500 focus:outline-none">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs md:text-sm"></i>
+          <button type="button" id="clearGlobalSearch"
+            class="hidden absolute right-3 top-2.5 text-slate-400 hover:text-slate-700">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div id="globalSearchInfo" class="hidden mt-2 text-[11px] text-slate-500"></div>
+      </div>
+    </div>
+<section id="penduduk" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div>
+                <h3 class="font-bold text-base md:text-lg text-slate-800">Daftar Induk Penduduk</h3>
+                <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Kelola data primer seluruh warga desa</p>
+              </div>
+</div>
+
+            <!-- Overflow Table Wrapper agar tidak merusak layout mobile -->
+<div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+                    <th class="p-3 md:p-4">NIK</th>
+                    <th class="p-3 md:p-4">Nomor KK</th>
+                    <th class="p-3 md:p-4">Nama Lengkap</th>
+                    <th class="p-3 md:p-4">JK</th>
+                    <th class="p-3 md:p-4">TTL & Pemilu</th>
+                    <th class="p-3 md:p-4">Agama</th>
+                    <th class="p-3 md:p-4">Pendidikan</th>
+                    <th class="p-3 md:p-4">Pekerjaan</th>
+                    <th class="p-3 md:p-4">RT/RW</th>
+                    <th class="p-3 md:p-4">Dusun</th>
+                    <th class="p-3 md:p-4">Status Hubungan</th>
+                    <th class="p-3 md:p-4 text-center header-action">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tablePenduduk" class="divide-y divide-slate-100 text-slate-600">
+                  <tr>
+                    <td colspan="12" class="p-8 text-center text-slate-400">Sedang memuat data...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DAFTAR PEMILIH TETAP (DPT) PAGE -->
+        <section id="dpt" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div>
+                <h3 class="font-bold text-base md:text-lg text-slate-800">Daftar Pemilih Tetap (DPT) - Usia 17+</h3>
+                <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Daftar warga negara wajib pilih yang memiliki hak suara pada Pemilihan Umum</p>
+              </div>
+</div>
+
+            <!-- Overflow Table Wrapper -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+                    <th class="p-3 md:p-4">NIK</th>
+                    <th class="p-3 md:p-4">Nomor KK</th>
+                    <th class="p-3 md:p-4">Nama Lengkap</th>
+                    <th class="p-3 md:p-4 text-center">JK</th>
+                    <th class="p-3 md:p-4">TTL</th>
+                    <th class="p-3 md:p-4">Usia</th>
+                    <th class="p-3 md:p-4">RT/RW</th>
+                    <th class="p-3 md:p-4">Dusun</th>
+                    <th class="p-3 md:p-4 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tableDPT" class="divide-y divide-slate-100 text-slate-600">
+                  <tr>
+                    <td colspan="8" class="p-8 text-center text-slate-400">Sedang memuat data pemilih...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- KARTU KELUARGA PAGE -->
+        <section id="kk" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm">
+            <div class="p-4 md:p-5 border-b border-slate-100">
+              <h3 class="font-bold text-base md:text-lg text-slate-800">Data Rekap Kartu Keluarga</h3>
+              <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Daftar KK aktif yang tercatat beserta kepala keluarganya</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+                    <th class="p-3 md:p-4">No. Kartu Keluarga</th>
+                    <th class="p-3 md:p-4">Kepala Keluarga</th>
+                    <th class="p-3 md:p-4">Jumlah Anggota</th>
+                    <th class="p-3 md:p-4">Dusun</th>
+                  </tr>
+                </thead>
+                <tbody id="tableKK" class="divide-y divide-slate-100 text-slate-600">
+                  <tr>
+                    <td colspan="4" class="p-8 text-center text-slate-400">Tidak ada data Kartu Keluarga.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- MUTASI PENDUDUK PAGE -->
+        <section id="mutasi" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex justify-between items-center gap-3">
+              <div>
+                <h3 class="font-bold text-base md:text-lg text-slate-800">Catatan Mutasi Penduduk</h3>
+                <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Data perpindahan penduduk (Lahir, Meninggal, Pindah, Datang)</p>
+              </div>
+              <button id="btnCatatMutasiManual" onclick="openDirectMutasiModal()" class="bg-purple-600 hover:bg-purple-700 text-white font-medium text-[10px] md:text-xs px-2.5 py-2 rounded-lg flex items-center gap-1 flex-shrink-0">
+                <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Catat Mutasi Manual</span><span class="sm:hidden">Catat</span>
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+                    <th class="p-3 md:p-4">Nama Penduduk</th>
+                    <th class="p-3 md:p-4">Jenis Mutasi</th>
+                    <th class="p-3 md:p-4">Tanggal Catat</th>
+                    <th class="p-3 md:p-4">Keterangan</th>
+                    <th class="p-3 md:p-4 text-center header-action">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tableMutasi" class="divide-y divide-slate-100 text-slate-600">
+                  <tr>
+                    <td colspan="5" class="p-8 text-center text-slate-400">Tidak ada riwayat mutasi.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DATA PENDIDIKAN PAGE -->
+        <section id="pendidikanData" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-graduation-cap text-blue-500 mr-2"></i>Data Pendidikan</h3>
+                <p class="text-xs text-slate-500 mt-1">Rekap pendidikan berdasarkan data penduduk. Klik Edit untuk mengisi atau memperbaiki pendidikan.</p>
+              </div>
+</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left">
+                <thead><tr class="bg-slate-50 border-b text-slate-700 font-semibold"><th class="p-3 md:p-4">No</th><th class="p-3 md:p-4">Nama</th><th class="p-3 md:p-4">NIK</th><th class="p-3 md:p-4">Pendidikan</th><th class="p-3 md:p-4 text-center">Jumlah</th><th class="p-3 md:p-4 text-center header-action">Aksi</th></tr></thead>
+                <tbody id="tablePendidikanData" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DATA PEKERJAAN PAGE -->
+        <section id="pekerjaanData" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-briefcase text-orange-500 mr-2"></i>Data Pekerjaan</h3>
+                <p class="text-xs text-slate-500 mt-1">Data pekerjaan dan jumlah penduduk sesuai chart Pekerjaan.</p>
+              </div>
+</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left">
+                <thead><tr class="bg-slate-50 border-b text-slate-700 font-semibold"><th class="p-3 md:p-4">No</th><th class="p-3 md:p-4">Nama</th><th class="p-3 md:p-4">NIK</th><th class="p-3 md:p-4">Pekerjaan</th><th class="p-3 md:p-4">Status Pekerjaan</th><th class="p-3 md:p-4 text-center header-action">Aksi</th></tr></thead>
+                <tbody id="tablePekerjaanData" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- STATUS PEKERJAAN PAGE -->
+        <section id="statusPekerjaanData" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 md:p-5 border-b border-slate-100">
+              <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-user-tie text-purple-500 mr-2"></i>Data Status Pekerjaan</h3>
+              <p class="text-xs text-slate-500 mt-1">Status pekerjaan diisi pada form Penduduk dan direkap otomatis di sini.</p>
+              <div class="mt-3 p-3 bg-amber-50 border border-amber-100 rounded-lg text-xs text-amber-800">
+                <strong>Catatan Supabase:</strong> jalankan <code>alter table penduduk add column if not exists "statusPekerjaan" text;</code> satu kali agar status tersimpan di database.
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left">
+                <thead><tr class="bg-slate-50 border-b text-slate-700 font-semibold"><th class="p-3 md:p-4">Status</th><th class="p-3 md:p-4">Jumlah</th><th class="p-3 md:p-4 text-center">Persentase</th></tr></thead>
+                <tbody id="tableStatusPekerjaanData" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- KELOMPOK UMUR PAGE -->
+        <section id="umurData" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+            <div class="p-4 md:p-5 border-b border-slate-100">
+              <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-people-group text-emerald-500 mr-2"></i>Kelompok Umur</h3>
+              <p class="text-xs text-slate-500 mt-1">Kelompok umur dihitung otomatis dari Tanggal Lahir, sama dengan chart Kelompok Umur.</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs md:text-sm text-left">
+                <thead><tr class="bg-slate-50 border-b text-slate-700 font-semibold"><th class="p-3 md:p-4">Kelompok Umur</th><th class="p-3 md:p-4">Jumlah</th><th class="p-3 md:p-4">Persentase</th></tr></thead>
+                <tbody id="tableUmurData" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- REPORT AND SYNCHRONIZATION PAGE -->
+        <section id="laporan" class="page hidden p-4 md:p-8 space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            
+            <!-- EXPORT/IMPORT PANEL -->
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4 md:p-6 space-y-4">
+              <h3 class="font-bold text-base md:text-lg text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-file-excel text-green-600"></i> Ekspor & Impor Data
+              </h3>
+              <p class="text-xs text-slate-500">Gunakan fitur ini untuk membuat backup data lokal dalam bentuk file Excel atau JSON, serta melakukan restore data.</p>
+              
+              <div class="flex flex-wrap gap-2 pt-1.5">
+                <button onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
+                  <i class="fa-solid fa-file-excel"></i> Ekspor Excel
+                </button>
+                <button onclick="exportPDF()" class="bg-red-600 hover:bg-red-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
+                  <i class="fa-solid fa-file-pdf"></i> Ekspor PDF
+                </button>
+                <button onclick="backupJSON()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
+                  <i class="fa-solid fa-download"></i> Ekspor Backup
+                </button>
+              </div>
+              
+              <hr class="border-slate-100 my-4">
+              
+              <div class="space-y-2">
+                <label class="block text-xs md:text-sm font-semibold text-slate-700">Impor / Pulihkan dari File JSON</label>
+                <div class="flex items-center gap-2">
+                  <input type="file" id="restoreFile" accept=".json" class="hidden" onchange="restoreJSON(event)">
+                  <label for="restoreFile" class="bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors">
+                    <i class="fa-solid fa-upload"></i> Pilih File JSON
+                  </label>
+                  <span id="restoreFileName" class="text-[11px] md:text-xs text-slate-400 truncate max-w-[150px] md:max-w-none">Belum ada file dipilih</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- DATABASE CONFIGURE & SYNC -->
+            <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4 md:p-6 space-y-4">
+              <h3 class="font-bold text-base md:text-lg text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-database text-blue-600"></i> Integrasi Database Supabase
+              </h3>
+              <p class="text-xs text-slate-500">Dengan menghubungkan sistem ke Supabase, data Anda disimpan secara aman di cloud, memungkinkan sinkronisasi real-time yang permanen.</p>
+              
+              <div class="bg-slate-50 p-4 rounded-lg border border-slate-100 text-xs space-y-2 text-slate-600">
+                <span class="font-bold text-slate-800 block">Status Koneksi:</span>
+                <div id="syncStatus" class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 rounded-full bg-red-500"></span> Terputus (Mode Lokal Aktif)
+                </div>
+              </div>
+
+              <div class="flex gap-2">
+                <button onclick="syncLocalToSupabase()" id="btnSyncToCloud" class="hidden bg-purple-600 hover:bg-purple-700 text-white font-medium text-xs md:text-sm px-3.5 py-2.5 rounded-lg flex items-center gap-2 transition-colors">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> Upload Data Lokal ke Cloud
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- POPUP NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-green-400 text-lg"></i>
+    <span id="toastMsg" class="text-sm font-medium">Notifikasi berhasil muncul!</span>
+  </div>
+
+  <!-- MODAL FORM ENTRI PENDUDUK -->
+  <div id="modalPenduduk" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-40 p-2 md:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-4xl max-h-[95vh] md:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden scale-95 transition-transform duration-300 m-2" id="modalContainer">
+      
+      <div class="p-4 md:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 flex-shrink-0">
+        <h3 class="font-bold text-base md:text-lg text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-id-card text-desa-600"></i>
+          <span id="modalTitle">Tambah Data Penduduk Baru</span>
+        </h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <!-- Grid Form: Otomatis 1 kolom di HP, 3 kolom di PC -->
+      <div class="flex-1 p-4 md:p-6 overflow-y-auto space-y-4">
+        <input type="hidden" id="editId">
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+          <!-- NIK -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Induk Kependudukan (NIK) *</label>
+            <input id="nik" type="text" maxlength="16" placeholder="16 Digit NIK" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <!-- KK -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Kartu Keluarga (KK) *</label>
+            <input id="kkInput" type="text" maxlength="16" placeholder="16 Digit Nomor KK" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <!-- Nama -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Lengkap *</label>
+            <input id="nama" type="text" placeholder="Sesuai KTP" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+          <!-- JK -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Jenis Kelamin</label>
+            <select id="jk" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+              <option value="L">Laki-Laki</option>
+              <option value="P">Perempuan</option>
+            </select>
+          </div>
+          <!-- Tempat Lahir -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Tempat Lahir</label>
+            <input id="tempat" type="text" placeholder="Kota/Kabupaten" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <!-- Tanggal Lahir -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Tanggal Lahir</label>
+            <input id="tanggal" type="Text" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+          <!-- Agama -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Agama</label>
+            <select id="agama" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+              <option value="Islam">Islam</option>
+              <option value="Kristen">Kristen</option>
+              <option value="Katolik">Katolik</option>
+              <option value="Hindu">Hindu</option>
+              <option value="Buddha">Buddha</option>
+              <option value="Konghucu">Konghucu</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <!-- Pendidikan -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Pendidikan Terakhir</label>
+            <input id="pendidikan" type="text" placeholder="SD / SMP / SMA / S1 / dll" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <!-- Pekerjaan -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Pekerjaan</label>
+            <input id="pekerjaan" type="text" placeholder="Tani / Karyawan / IRT / dll" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Status Pekerjaan</label>
+            <select id="statusPekerjaan" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+              <option value="">Pilih Status</option>
+              <option value="Bekerja">Bekerja</option>
+              <option value="Tidak Bekerja">Tidak Bekerja</option>
+              <option value="Pelajar/Mahasiswa">Pelajar/Mahasiswa</option>
+              <option value="Ibu Rumah Tangga">Ibu Rumah Tangga</option>
+              <option value="Pensiunan">Pensiunan</option>
+              <option value="Mencari Kerja">Mencari Kerja</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+          <!-- Status Kawin -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Status Perkawinan</label>
+            <select id="statusKawin" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+              <option value="Belum Kawin">Belum Kawin</option>
+              <option value="Kawin">Kawin</option>
+              <option value="Cerai Hidup">Cerai Hidup</option>
+              <option value="Cerai Mati">Cerai Mati</option>
+            </select>
+          </div>
+          <!-- Status Keluarga -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Hubungan Keluarga</label>
+            <select id="statusKeluarga" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+              <option value="Kepala Keluarga">Kepala Keluarga</option>
+              <option value="Istri">Istri</option>
+              <option value="Anak">Anak</option>
+              <option value="Orangtua">Orang Tua</option>
+              <option value="Mertua">Mertua</option>
+              <option value="Cucu">Cucu</option>
+              <option value="Famili Lain">Famili Lain</option>
+            </select>
+          </div>
+          <!-- Telepon -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Telepon/HP</label>
+            <input id="nohp" type="tel" placeholder="08xxxxxxxxx" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-4">
+          <!-- RT -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">RT</label>
+            <input id="rt" type="number" placeholder="001" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <!-- RW -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">RW</label>
+            <input id="rw" type="number" placeholder="001" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+          <!-- Dusun -->
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Dusun / Wilayah</label>
+            <input id="dusun" type="text" placeholder="Nama Dusun" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Alamat Lengkap Jalan / No. Rumah</label>
+          <textarea id="alamat" rows="2" placeholder="Nama jalan, gang, atau detail nomor rumah" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm"></textarea>
+        </div>
+
+      </div>
+
+      <div class="sticky bottom-0 bg-slate-50 flex justify-end gap-3 p-4 md:p-6 border-t border-slate-100 flex-shrink-0">
+        <button onclick="closeModal()" class="px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg text-xs md:text-sm transition-colors">
+          Batal
+        </button>
+        <button id="btnSave" onclick="savePenduduk()" class="px-5 py-2.5 bg-desa-600 hover:bg-desa-700 text-white font-semibold rounded-lg text-xs md:text-sm flex items-center gap-2 shadow-sm transition-colors">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan Data
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL REKAP MUTASI MANUAL / LANGSUNG -->
+  <div id="modalMutasi" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-40 p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md flex flex-col shadow-2xl overflow-hidden p-5 md:p-6 space-y-4">
+      <div class="flex justify-between items-center pb-2 border-b">
+        <h3 id="mutasiModalTitle" class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-right-left text-purple-600 mr-2"></i>Catat Mutasi Baru</h3>
+        <button onclick="closeMutasiModal()" class="text-slate-400 hover:text-slate-600 transition-colors"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <input type="hidden" id="mutasiEditId" value="">
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Penduduk *</label>
+        <input id="mutasiNama" type="text" placeholder="Nama lengkap warga" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Jenis Mutasi *</label>
+        <select id="mutasiJenis" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+          <option value="Lahir">Lahir</option>
+          <option value="Datang">Datang</option>
+          <option value="Pindah">Pindah</option>
+          <option value="Meninggal">Meninggal</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Tanggal Mutasi</label>
+        <input id="mutasiTanggal" type="date" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Keterangan Tambahan</label>
+        <textarea id="mutasiKeterangan" rows="2" placeholder="Catatan opsional (misal: pindah ke kota X)" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeMutasiModal()" class="px-4 py-2 bg-slate-200 text-slate-700 text-xs md:text-sm font-semibold rounded-lg">Batal</button>
+        <button id="btnSaveMutasi" onclick="submitManualMutasi()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs md:text-sm font-semibold rounded-lg">Simpan Mutasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SUPABASE CONFIGURATION -->
+  <div id="modalSettings" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xl flex flex-col shadow-2xl overflow-hidden">
+      
+      <div class="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-gear text-slate-500"></i> Pengaturan Supabase
+        </h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 transition-colors"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 text-xs text-blue-700 space-y-2">
+          <span class="font-bold flex items-center gap-1"><i class="fa-solid fa-circle-info"></i> Petunjuk Integrasi:</span>
+          <p>Masukkan URL proyek dan Kunci API Anonim dari dashboard Supabase Anda. Pastikan Anda telah membuat tabel-tabel berikut:</p>
+          <button onclick="toggleSQLInstructions()" class="underline font-semibold block text-blue-800 hover:text-blue-900">Lihat Skrip SQL Pembuatan Tabel</button>
+        </div>
+
+        <div id="sqlInstructions" class="hidden p-3 bg-slate-900 text-emerald-400 rounded-lg font-mono text-[10px] overflow-x-auto max-h-40 border border-slate-800">
+          <pre>
+-- 1. Buat Tabel Penduduk
+create table penduduk (
+  id text primary key,
+  created_at timestamp with time zone default now(),
+  nik text not null,
+  kk text not null,
+  nama text not null,
+  jk text,
+  tempat text,
+  tanggal text,
+  agama text,
+  pendidikan text,
+  pekerjaan text,
+  "statusPekerjaan" text,
+  "statusKawin" text,
+  "statusKeluarga" text,
+  rt text,
+  rw text,
+  dusun text,
+  nohp text,
+  alamat text
+);
+
+-- Tambahkan jika tabel penduduk sudah terlanjur dibuat
+alter table penduduk add column if not exists "statusPekerjaan" text;
+
+-- PENTING: NIK wajib unik untuk mencegah satu orang tercatat dua kali.
+-- Jalankan setelah memastikan tidak ada NIK ganda pada data lama.
+create unique index if not exists penduduk_nik_unique_idx
+on public.penduduk (nik);
+
+-- CEK DATA NIK GANDA SEBELUM MEMBUAT UNIQUE INDEX:
+-- select nik, count(*) as jumlah
+-- from public.penduduk
+-- group by nik
+-- having count(*) > 1;
+
+-- CATATAN: Jangan membuat UNIQUE INDEX pada kolom kk.
+-- Satu nomor KK memang digunakan bersama oleh seluruh anggota keluarga.
+
+-- 2. Buat Tabel Mutasi Desa
+create table mutasi_desa (
+  id text primary key,
+  created_at timestamp with time zone default now(),
+  nama text not null,
+  jenis text not null,
+  tanggal text,
+  keterangan text
+);
+          </pre>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">SUPABASE_URL</label>
+          <input id="sbUrl" type="url" placeholder="https://xxxxxxxxxxxxxxxxxxxx.supabase.co" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-desa-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">SUPABASE_ANON_KEY (Public Key)</label>
+          <input id="sbKey" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full border border-slate-300 rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-desa-500">
+        </div>
+      </div>
+
+      <div class="p-6 bg-slate-50 border-t flex justify-end gap-3">
+        <button onclick="closeSettingsModal()" class="px-4 py-2.5 bg-slate-200 text-slate-700 font-semibold rounded-lg text-sm">Batal</button>
+        <button onclick="saveSupabaseSettings()" class="px-5 py-2.5 bg-desa-600 hover:bg-desa-700 text-white font-semibold rounded-lg text-sm flex items-center gap-1.5"><i class="fa-solid fa-plug"></i> Hubungkan & Simpan</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // Global States
+    let dataset = [];
+    let mutasiData = [];
+    let isConnected = false;
+    let supabaseClient = null;
+let hasStatusPekerjaanColumn = false;
+
+// Chart Instances
+// =========================
+let chartJK = null;
+let chartAgama = null;
+let chartDPT = null;
+let chartDusun = null;
+
+let chartPendidikan = null;
+let chartUmur = null;
+let chartStatus = null;
+let chartPekerjaan = null;
+
+    // Hitung usia secara konsisten. Null berarti tanggal lahir kosong/tidak valid.
+    function parseBirthDate(dateString) {
+      if (dateString === null || dateString === undefined || String(dateString).trim() === "") return null;
+      const raw = String(dateString).trim();
+      let year, month, day;
+      let match = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (match) {
+        year = Number(match[1]); month = Number(match[2]); day = Number(match[3]);
+      } else {
+        match = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+        if (!match) return null;
+        day = Number(match[1]); month = Number(match[2]); year = Number(match[3]);
+      }
+      const date = new Date(year, month - 1, day);
+      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+      date.setHours(0, 0, 0, 0);
+      return date;
+    }
+
+    function getAge(dateString) {
+      const birthDate = parseBirthDate(dateString);
+      if (!birthDate) return null;
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+      return age >= 0 ? age : null;
+    }
+
+ function initChart(){
+  // Tema grafik seragam: bersih, kontras, dan nyaman dibaca di layar HP maupun komputer.
+  Chart.defaults.font.family = "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = "#64748b";
+  Chart.defaults.animation.duration = 450;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.pointStyle = "circle";
+  Chart.defaults.plugins.legend.labels.padding = 16;
+  Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.plugins.legend.labels.boxHeight = 8;
+  Chart.defaults.plugins.legend.position = "bottom";
+  Chart.defaults.plugins.tooltip.backgroundColor = "#0f172a";
+  Chart.defaults.plugins.tooltip.titleColor = "#ffffff";
+  Chart.defaults.plugins.tooltip.bodyColor = "#e2e8f0";
+  Chart.defaults.plugins.tooltip.padding = 12;
+  Chart.defaults.plugins.tooltip.cornerRadius = 10;
+  Chart.defaults.plugins.tooltip.displayColors = true;
+  Chart.defaults.plugins.datalabels.display = false;
+  Chart.defaults.elements.arc.borderWidth = 3;
+  Chart.defaults.elements.arc.borderColor = "#ffffff";
+  Chart.defaults.elements.arc.hoverOffset = 7;
+  Chart.defaults.elements.bar.borderRadius = 7;
+  Chart.defaults.elements.bar.borderSkipped = false;
+  Chart.defaults.indexAxis = "y";
+  Chart.defaults.responsive = true;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.layout = { padding: { top: 8, right: 10, bottom: 2, left: 4 } };
+  Chart.defaults.scales = Chart.defaults.scales || {};
+  Chart.defaults.scale.grid.color = "rgba(148,163,184,0.18)";
+  Chart.defaults.scale.grid.drawBorder = false;
+  Chart.defaults.scale.ticks.padding = 7;
+  Chart.defaults.plugins.legend.labels.color = "#475569";
+
+  const jkCanvas = document.getElementById("chartJK");
+const agamaCanvas = document.getElementById("chartAgama");
+const dptCanvas = document.getElementById("chartDPT");
+const dusunCanvas = document.getElementById("chartDusun");
+
+const pendidikanCanvas = document.getElementById("chartPendidikan");
+const umurCanvas = document.getElementById("chartUmur");
+const statusCanvas = document.getElementById("chartStatus");
+const pekerjaanCanvas = document.getElementById("chartPekerjaan");
+
+if (
+    !jkCanvas ||
+    !agamaCanvas ||
+    !dptCanvas ||
+    !dusunCanvas ||
+    !pendidikanCanvas ||
+    !umurCanvas ||
+    !statusCanvas ||
+    !pekerjaanCanvas
+) {
+    console.error("Canvas chart belum ditemukan.");
+    return;
+}
+
+    if(chartJK){
+        chartJK.destroy();
+        chartJK = null;
+    }
+
+    if(chartAgama){
+        chartAgama.destroy();
+        chartAgama = null;
+    }
+
+    if(chartDPT){
+        chartDPT.destroy();
+        chartDPT = null;
+    }
+
+    if(chartDusun){
+        chartDusun.destroy();
+        chartDusun = null;
+    }
+
+    if(chartPendidikan){
+    chartPendidikan.destroy();
+    chartPendidikan = null;
+}
+
+if(chartUmur){
+    chartUmur.destroy();
+    chartUmur = null;
+}
+
+if(chartStatus){
+    chartStatus.destroy();
+    chartStatus = null;
+}
+
+if(chartPekerjaan){
+    chartPekerjaan.destroy();
+    chartPekerjaan = null;
+}
+
+    
+
+    // =========================
+    // Jenis Kelamin
+    // =========================
+
+    const laki = dataset.filter(x=>x.jk==="L").length;
+    const perempuan = dataset.filter(x=>x.jk==="P").length;
+
+    chartJK = new Chart(jkCanvas,{
+        type:"doughnut",
+        data:{
+            labels:["Laki-laki","Perempuan"],
+            datasets:[{
+                data:[laki,perempuan],
+                backgroundColor:["#2563eb","#ec4899"],
+                hoverBackgroundColor:["#1d4ed8","#db2777"]
+            }]
+        },
+       options:{
+    responsive:true,
+    plugins:{
+        legend:{
+            position:"bottom"
+        },
+        datalabels:{
+            color:"#fff",
+            font:{
+                weight:"bold",
+                size:14
+            },
+            formatter:(value,ctx)=>{
+                const total=ctx.dataset.data.reduce((a,b)=>a+b,0);
+                return total
+                    ? value+" ("+Math.round(value/total*100)+"%)"
+                    : "0%";
+            }
+        }
+    }
+}
+    });
+
+    // =========================
+    // Agama
+    // =========================
+
+    const agama={};
+
+    dataset.forEach(x=>{
+        agama[x.agama||"Tidak Ada"]=(agama[x.agama||"Tidak Ada"]||0)+1;
+    });
+
+    chartAgama = new Chart(agamaCanvas,{
+        type:"pie",
+        data:{
+            labels:Object.keys(agama),
+            datasets:[{
+                data:Object.values(agama),
+                backgroundColor:["#0f766e","#2563eb","#d97706","#7c3aed","#db2777","#0891b2","#65a30d"]
+            }]
+        },
+       options:{
+    responsive:true,
+    plugins:{
+        legend:{
+            position:"bottom"
+        },
+        datalabels:{
+            color:"#fff",
+            font:{
+                weight:"bold",
+                size:14
+            },
+            formatter:(value,ctx)=>{
+                const total=ctx.dataset.data.reduce((a,b)=>a+b,0);
+                return total
+                    ? value+" ("+Math.round(value/total*100)+"%)"
+                    : "0%";
+            }
+        }
+    }
+}
+    });
+
+    // =========================
+    // DPT
+    // =========================
+
+    let wajib=0;
+    let belum=0;
+
+    dataset.forEach(x=>{
+        if(getAge(x.tanggal)>=17)
+            wajib++;
+        else
+            belum++;
+    });
+
+    chartDPT = new Chart(dptCanvas,{
+        type:"bar",
+        data:{
+            labels:["Wajib Pilih","Belum"],
+            datasets:[{
+                label:"Jumlah Penduduk",
+                data:[wajib,belum],
+                backgroundColor:["#10b981","#f59e0b"]
+            }]
+        },
+        options:{
+            responsive:true,
+            plugins:{
+                legend:{display:false}
+                
+            }
+        }
+    });
+
+    // =========================
+    // Dusun
+    // =========================
+
+    const dusun={};
+
+    dataset.forEach(x=>{
+        dusun[x.dusun||"-"]=(dusun[x.dusun||"-"]||0)+1;
+    });
+
+    chartDusun = new Chart(dusunCanvas,{
+        type:"bar",
+        data:{
+            labels:Object.keys(dusun),
+            datasets:[{
+                label:"Penduduk",
+                data:Object.values(dusun),
+                backgroundColor:"#10b981"
+            }]
+        },
+        options:{
+            responsive:true,
+            plugins:{
+                legend:{display:false}
+            }
+        }
+    });
+
+    const pendidikan = {};
+
+dataset.forEach(x=>{
+    const p = x.pendidikan || "Tidak Ada";
+    pendidikan[p] = (pendidikan[p] || 0) + 1;
+});
+
+chartPendidikan = new Chart(pendidikanCanvas,{
+    type:"bar",
+    data:{
+        labels:Object.keys(pendidikan),
+        datasets:[{
+            label:"Pendidikan",
+            data:Object.values(pendidikan),
+            backgroundColor:"#3b82f6"
+        }]
+    },
+    options:{
+        responsive:true,
+        plugins:{
+            legend:{display:false}
+        }
+    }
+});
+
+const umur = {
+    "0-5":0,
+    "6-12":0,
+    "13-17":0,
+    "18-35":0,
+    "36-60":0,
+    "60+":0
+};
+
+dataset.forEach(x=>{
+
+    const age = getAge(x.tanggal);
+
+    if(age<=5) umur["0-5"]++;
+    else if(age<=12) umur["6-12"]++;
+    else if(age<=17) umur["13-17"]++;
+    else if(age<=35) umur["18-35"]++;
+    else if(age<=60) umur["36-60"]++;
+    else umur["60+"]++;
+
+});
+
+chartUmur = new Chart(document.getElementById("chartUmur"),{
+    type:"pie",
+    data:{
+        labels:Object.keys(umur),
+        datasets:[{
+            data:Object.values(umur),
+            backgroundColor:["#0f766e","#0d9488","#2563eb","#6366f1","#d97706","#e11d48"]
+        }]
+    }
+});
+
+const status = {};
+
+dataset.forEach(x=>{
+
+    const s = x.statusKeluarga || "Tidak Ada";
+
+    status[s] = (status[s] || 0) + 1;
+
+});
+
+chartStatus = new Chart(statusCanvas,{
+
+    type:"doughnut",
+
+    data:{
+        labels:Object.keys(status),
+        datasets:[{
+            data:Object.values(status),
+            backgroundColor:[
+                "#10b981",
+                "#3b82f6",
+                "#f59e0b",
+                "#ef4444",
+                "#8b5cf6",
+                "#06b6d4"
+            ]
+        }]
+    },
+
+    options:{
+        responsive:true,
+        plugins:{
+            legend:{
+                position:"bottom"
+            }
+        }
+    }
+
+});
+
+const pekerjaan = {};
+
+dataset.forEach(x=>{
+
+    const p = x.pekerjaan || "Tidak Ada";
+
+    pekerjaan[p]=(pekerjaan[p]||0)+1;
+
+});
+
+chartPekerjaan = new Chart(pekerjaanCanvas,{
+
+    type:"bar",
+
+    data:{
+        labels:Object.keys(pekerjaan),
+        datasets:[{
+            label:"Pekerjaan",
+            data:Object.values(pekerjaan),
+            backgroundColor:"#f97316"
+        }]
+    },
+
+    options:{
+        responsive:true,
+        plugins:{
+            legend:{display:false}
+        }
+    }
+
+});
+    // Sinkronkan data awal seluruh grafik melalui satu fungsi perhitungan.
+    refreshChartsFast();
+}
+
+// ==============================
+// PERSISTENT APP SESSION & PAGE
+// ==============================
+const APP_ROLE_KEY = "desa_user_role";
+const APP_NAME_KEY = "desa_user_name";
+const APP_PAGE_KEY = "desa_current_page";
+
+function saveAppSession(role, name) {
+  // localStorage membuat sesi tetap ada setelah browser di-refresh.
+  localStorage.setItem(APP_ROLE_KEY, role || "Warga");
+  localStorage.setItem(APP_NAME_KEY, name || "Warga Desa");
+  sessionStorage.setItem(APP_ROLE_KEY, role || "Warga");
+  sessionStorage.setItem(APP_NAME_KEY, name || "Warga Desa");
+}
+
+function getSavedPage() {
+  const page = localStorage.getItem(APP_PAGE_KEY);
+  const el = page ? document.getElementById(page) : null;
+  return el && el.classList.contains("page") ? page : "dashboard";
+}
+
+ window.onload = async () => {
+
+    // Login
+    checkLoginSession();
+
+    // Date Picker
+    flatpickr("#tanggal", {
+        dateFormat: "Y-m-d",
+        allowInput: true,
+        locale: "id"
+    });
+
+    try {
+
+        // Koneksi Supabase
+        await initSupabase();
+
+        // Ambil data
+        await loadData(false);
+
+    } catch (err) {
+
+        console.error("Load Supabase gagal:", err);
+
+        loadLocalFallback();
+
+    }
+
+    // Pastikan dataset sudah terisi
+    console.log("Jumlah Data :", dataset.length);
+    console.log(dataset);
+
+    // Inisialisasi dashboard; tabel dirender saat halamannya dibuka.
+    updateDashboard();
+
+    // Kembalikan halaman terakhir setelah refresh.
+    // Jika belum pernah memilih halaman, gunakan Dashboard.
+    const lastPage = getSavedPage();
+    showPage(lastPage, false);
+};
+
+    // LOGIN & AUTHENTICATION SYSTEMS
+    function toggleLoginPassword() {
+      const pwInput = document.getElementById('loginPassword');
+      const eyeIcon = document.getElementById('eyeIcon');
+      if (pwInput.type === 'password') {
+        pwInput.type = 'text';
+        eyeIcon.className = 'fa-solid fa-eye-slash text-sm';
+      } else {
+        pwInput.type = 'password';
+        eyeIcon.className = 'fa-solid fa-eye text-sm';
+      }
+    }
+
+    // Fungsi membuka / menutup jendela pop-up login
+    function openLoginModal() {
+      document.getElementById('loginLayout').classList.replace('hidden', 'flex');
+    }
+
+    // closeLoginModal function
+    function closeLoginModal() {
+      document.getElementById('loginLayout').classList.replace('flex', 'hidden');
+    }
+
+    // Fungsi Masuk Tanpa Login (Warga Umum / Pengunjung)
+    function loginSebagaiWarga() {
+      saveAppSession('Warga', 'Warga Desa');
+      
+      document.getElementById('loginLayout').classList.replace('flex', 'hidden');
+      document.getElementById('appLayout').classList.remove('hidden');
+      
+      // Sesuaikan Operator Profile Info di Sidebar
+      document.getElementById('operatorName').innerText = "Warga Desa";
+      document.getElementById('operatorSub').innerText = "Pengunjung Publik";
+      document.getElementById('operatorInitial').innerText = "WD";
+      
+      applyRoleRestrictions();
+      showToast('Masuk sebagai Pengunjung Publik Berhasil.', 'success');
+      loadData();
+    }
+
+    // Validasi Kredensial Pengguna 
+    async function handleLoginSubmit() {
+      const userVal = document.getElementById('loginUsername').value.trim();
+      const passVal = document.getElementById('loginPassword').value;
+      const errorDiv = document.getElementById('loginError');
+      const errorMsg = document.getElementById('loginErrorMsg');
+
+      errorDiv.classList.add('hidden');
+
+      if (!userVal || !passVal) {
+        errorMsg.innerText = "Semua kolom input wajib diisi!";
+        errorDiv.classList.remove('hidden');
+        return;
+      }
+
+     const { data, error } =
+await supabaseClient.auth.signInWithPassword({
+  email: userVal,
+  password: passVal
+});
+
+if (error) {
+  errorMsg.innerText = "Email atau Password salah!";
+  errorDiv.classList.remove('hidden');
+  return;
+}
+
+const { data: roleData } =
+await supabaseClient
+  .from('users_desa')
+  .select('*')
+  .eq('id', data.user.id)
+  .single();
+
+let role =
+roleData.role === 'admin'
+? 'Admin'
+: 'Operator';
+
+let displayName =
+roleData.nama;
+
+      saveAppSession(role, displayName);
+      
+      document.getElementById('loginLayout').classList.replace('flex', 'hidden');
+      document.getElementById('appLayout').classList.remove('hidden');
+      
+      document.getElementById('operatorName').innerText = displayName;
+      document.getElementById('operatorSub').innerText = role === "Admin" ? "Administrator Utama" : "Sistem Informasi Adm.";
+      document.getElementById('operatorInitial').innerText = role === "Admin" ? "AD" : "TR";
+      
+      applyRoleRestrictions();
+      showToast(`Selamat datang kembali, ${displayName}!`, 'success');
+      loadData();
+    }
+
+    // Modifikasi sesi: Jika belum login, otomatis berstatus sebagai "Warga"
+    function checkLoginSession() {
+      // Prioritas sessionStorage, lalu localStorage agar refresh tidak
+      // mengembalikan aplikasi ke kondisi login awal.
+      let role = sessionStorage.getItem(APP_ROLE_KEY) || localStorage.getItem(APP_ROLE_KEY);
+      let name = sessionStorage.getItem(APP_NAME_KEY) || localStorage.getItem(APP_NAME_KEY);
+      
+      if (!role || !name) {
+        role = 'Warga';
+        name = 'Warga Desa';
+        saveAppSession(role, name);
+      } else {
+        // Sinkronkan kembali ke sessionStorage pada setiap refresh.
+        saveAppSession(role, name);
+      }
+
+      document.getElementById('loginLayout').classList.add('hidden');
+      document.getElementById('appLayout').classList.remove('hidden');
+      
+      if (role === 'Warga') {
+        document.getElementById('operatorName').innerText = "Warga Desa";
+        document.getElementById('operatorSub').innerText = "Pengunjung Publik";
+        document.getElementById('operatorInitial').innerText = "WD";
+      } else {
+        document.getElementById('operatorName').innerText = name;
+        document.getElementById('operatorSub').innerText = role === "Admin" ? "Administrator Utama" : "Sistem Informasi Adm.";
+        document.getElementById('operatorInitial').innerText = role === "Admin" ? "AD" : "TR";
+      }
+      applyRoleRestrictions();
+    }
+
+    // Fungsi untuk membatasi UI bagi Warga Umum
+    function applyRoleRestrictions() {
+      const role = sessionStorage.getItem('desa_user_role');
+      const btnTambah = document.getElementById('btnTambahPendudukContainer');
+      const btnMutasiManual = document.getElementById('btnCatatMutasiManual');
+      const bannerWarga = document.getElementById('bannerWarga');
+      const navLaporan = document.getElementById('btn-laporan');
+      const actionHeaders = document.querySelectorAll('.header-action');
+      const btnSidebarLogin = document.getElementById('btnSidebarLogin');
+      const btnSidebarLogout = document.getElementById('btnSidebarLogout');
+  const adminMenus = document.querySelectorAll('.menu-btn-admin');
+
+      if (role === 'Warga') {
+        if(btnTambah) btnTambah.classList.add('hidden');
+        if(btnMutasiManual) btnMutasiManual.classList.add('hidden');
+        if(bannerWarga) bannerWarga.classList.remove('hidden');
+        if(navLaporan) navLaporan.classList.add('hidden');
+        actionHeaders.forEach(el => el.classList.add('hidden'));
+        
+        if(btnSidebarLogin) btnSidebarLogin.classList.remove('hidden');
+        if(btnSidebarLogout) btnSidebarLogout.classList.add('hidden');
+      } else {
+        if(btnTambah) btnTambah.classList.remove('hidden');
+        if(btnMutasiManual) btnMutasiManual.classList.remove('hidden');
+        if(bannerWarga) bannerWarga.classList.add('hidden');
+        if(navLaporan) navLaporan.classList.remove('hidden');
+        actionHeaders.forEach(el => el.classList.remove('hidden'));
+        
+        if(btnSidebarLogin) btnSidebarLogin.classList.add('hidden');
+        if(btnSidebarLogout) btnSidebarLogout.classList.remove('hidden');
+      }
+    }
+
+    // handleLogout function
+    function handleLogout() {
+      if (confirm('Apakah Anda yakin ingin keluar dari sistem?')) {
+        sessionStorage.removeItem(APP_ROLE_KEY);
+        sessionStorage.removeItem(APP_NAME_KEY);
+        localStorage.removeItem(APP_ROLE_KEY);
+        localStorage.removeItem(APP_NAME_KEY);
+        
+        document.getElementById('loginPassword').value = '';
+        
+        checkLoginSession();
+        showToast('Anda telah keluar dari sistem.', 'info');
+      }
+    }
+
+    // Tampilkan Toast
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastMsg.innerText = message;
+      if (type === 'error') {
+        toastIcon.className = "fa-solid fa-triangle-exclamation text-red-400 text-lg";
+        toast.className = "fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform translate-y-0 opacity-100";
+      } else {
+        toastIcon.className = "fa-solid fa-circle-check text-green-400 text-lg";
+        toast.className = "fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform translate-y-0 opacity-100";
+      }
+
+      setTimeout(() => {
+        toast.className = "fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none";
+      }, 3500);
+    }
+
+   async function initSupabase() {
+
+    const defaultUrl = "https://chdoqiqflvpkjehzwiat.supabase.co";
+    const defaultKey = "sb_publishable_wQqCZJ7Nlx7qQ9XznvgO9w_5tQaiZOC";
+
+    const savedUrl = localStorage.getItem("supabase_url") || defaultUrl;
+    const savedKey = localStorage.getItem("supabase_key") || defaultKey;
+
+    document.getElementById("sbUrl").value = savedUrl;
+    document.getElementById("sbKey").value = savedKey;
+
+    const statusBanner = document.getElementById("statusBanner");
+    const syncStatus = document.getElementById("syncStatus");
+    const btnSync = document.getElementById("btnSyncToCloud");
+
+    try {
+
+        supabaseClient = supabase.createClient(savedUrl, savedKey);
+
+        // test koneksi
+        const { error } = await supabaseClient
+            .from("penduduk")
+            .select("id")
+            .limit(1);
+
+        if (error) throw error;
+
+        const statusCheck = await supabaseClient
+            .from("penduduk")
+            .select("statusPekerjaan")
+            .limit(1);
+        hasStatusPekerjaanColumn = !statusCheck.error;
+        if (!hasStatusPekerjaanColumn) {
+            console.warn("Kolom statusPekerjaan belum ada. Status akan disimpan sementara di browser.");
+        }
+
+        isConnected = true;
+
+        statusBanner.innerHTML = `
+            <span class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+                Terhubung ke Supabase
+            </span>
+        `;
+
+        if(syncStatus){
+            syncStatus.innerHTML =
+            `<span class="h-2 w-2 rounded-full bg-green-500"></span> Online`;
+        }
+
+        btnSync?.classList.remove("hidden");
+
+    } catch(err){
+
+        console.error(err);
+
+        isConnected = false;
+
+        statusBanner.innerHTML = `
+            <span class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-yellow-500"></span>
+                Mode Lokal
+            </span>
+        `;
+
+        if(syncStatus){
+            syncStatus.innerHTML =
+            `<span class="h-2 w-2 rounded-full bg-red-500"></span> Offline`;
+        }
+
+        btnSync?.classList.add("hidden");
+    }
+}
+
+    // Toggle SQL Instructions
+    function toggleSQLInstructions() {
+      const el = document.getElementById('sqlInstructions');
+      el.classList.toggle('hidden');
+    }
+
+   // ===============================
+// SAVE SUPABASE SETTINGS
+// ===============================
+async function saveSupabaseSettings() {
+
+    const url = document.getElementById("sbUrl").value.trim();
+    const key = document.getElementById("sbKey").value.trim();
+
+    if (!url || !key) {
+        showToast("URL dan API Key tidak boleh kosong!", "error");
+        return;
+    }
+
+    localStorage.setItem("supabase_url", url);
+    localStorage.setItem("supabase_key", key);
+
+    showToast("Konfigurasi Supabase berhasil disimpan!", "success");
+
+    closeSettingsModal();
+
+    await initSupabase();
+
+    await loadData();
+
+}
+
+    // ==========================
+    // PAGINATION TABEL
+    // ==========================
+    const tablePageState = {};
+    const TABLE_PAGE_SIZE = 10;
+
+    // Helper singkat DOM
+    function $(id) { return document.getElementById(id); }
+
+    function applyTablePagination(tbodyId, pageSize = TABLE_PAGE_SIZE) {
+      const tbody = document.getElementById(tbodyId);
+      if (!tbody) return;
+
+      const rows = Array.from(tbody.querySelectorAll(':scope > tr'));
+      const realRows = rows.filter(row =>
+        !row.querySelector('[data-empty-row="1"]') &&
+        !row.querySelector('td[colspan]') &&
+        row.dataset.globalMatch !== "0"
+      );
+      const table = tbody.closest('table');
+      if (!table) return;
+      const wrapper = table.parentElement;
+
+      let pager = document.getElementById('pager-' + tbodyId);
+      if (!pager) {
+        pager = document.createElement('div');
+        pager.id = 'pager-' + tbodyId;
+        pager.className = 'table-pagination';
+        wrapper.insertAdjacentElement('afterend', pager);
+      }
+
+      if (realRows.length === 0) {
+        rows.forEach(row => row.style.display = '');
+        pager.innerHTML = '';
+        pager.classList.add('hidden');
+        return;
+      }
+
+      pager.classList.remove('hidden');
+      const totalPages = Math.max(1, Math.ceil(realRows.length / pageSize));
+      let currentPage = tablePageState[tbodyId] || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+      tablePageState[tbodyId] = currentPage;
+
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      realRows.forEach((row, index) => {
+        row.style.display = index >= start && index < end ? '' : 'none';
+      });
+
+      const from = start + 1;
+      const to = Math.min(end, realRows.length);
+      let buttons = '';
+      buttons += `<button type="button" onclick="goTablePage('${tbodyId}', ${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} aria-label="Halaman sebelumnya">‹</button>`;
+
+      const maxButtons = 7;
+      let pageStart = Math.max(1, currentPage - 3);
+      let pageEnd = Math.min(totalPages, pageStart + maxButtons - 1);
+      pageStart = Math.max(1, pageEnd - maxButtons + 1);
+
+      for (let p = pageStart; p <= pageEnd; p++) {
+        buttons += `<button type="button" class="${p === currentPage ? 'active' : ''}" onclick="goTablePage('${tbodyId}', ${p})">${p}</button>`;
+      }
+
+      buttons += `<button type="button" onclick="goTablePage('${tbodyId}', ${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''} aria-label="Halaman berikutnya">›</button>`;
+
+      pager.innerHTML = `
+        <div class="page-info">Menampilkan <b>${from}-${to}</b> dari <b>${realRows.length}</b> data</div>
+        <div class="page-buttons">${buttons}</div>
+      `;
+    }
+
+    function goTablePage(tbodyId, page) {
+      tablePageState[tbodyId] = page;
+      const size = TABLE_PAGE_SIZE;
+      applyTablePagination(tbodyId, size);
+      const tbody = document.getElementById(tbodyId);
+      const table = tbody?.closest('table');
+      if (table) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetTablePage(tbodyId) {
+      tablePageState[tbodyId] = 1;
+      applyTablePagination(tbodyId);
+    }
+
+    function applyAllTablePagination() {
+      [
+        'tablePenduduk',
+        'tableDPT',
+        'tableMutasi',
+        'tableKK',
+        'tablePendidikanData',
+        'tablePekerjaanData',
+        'tableStatusPekerjaanData',
+        'tableUmurData'
+      ].forEach(id => applyTablePagination(id));
+    }
+
+    // Navigation
+    function showPage(id, savePage = true) {
+      const targetPage = document.getElementById(id);
+      if (!targetPage || !targetPage.classList.contains('page')) {
+        console.error("Halaman tidak ditemukan:", id);
+        id = "dashboard";
+      }
+
+      document.querySelectorAll('.page').forEach(page => page.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+
+      // Simpan halaman aktif supaya refresh tetap berada di menu yang sama.
+      if (savePage) {
+        localStorage.setItem(APP_PAGE_KEY, id);
+      }
+      // Render halaman yang sedang dibuka saja; halaman lain dirender saat dipilih.
+      if (id === "penduduk") renderTable(document.getElementById("globalSearchInput")?.value || "");
+      else if (id === "dpt") renderDPT();
+      else if (id === "kk") renderKK();
+      else if (id === "mutasi") renderMutasi();
+      else if (id === "pendidikanData") renderPendidikanData();
+      else if (id === "pekerjaanData") renderPekerjaanData();
+      else if (id === "statusPekerjaanData") renderStatusPekerjaanData();
+      else if (id === "umurData") renderUmurData();
+      applyAllTablePagination();
+
+      document.querySelectorAll('.menu-btn').forEach(btn => {
+        btn.classList.remove('bg-desa-800', 'text-white', 'font-medium');
+        btn.classList.add('text-slate-300');
+      });
+
+      const activeBtn = document.getElementById('btn-' + id);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-desa-800', 'text-white', 'font-medium');
+        activeBtn.classList.remove('text-slate-300');
+      }
+
+      setTimeout(() => {
+        if (typeof bindDataSearch === 'function') bindDataSearch();
+      }, 20);
+    }
+
+    // Load Data (Local/Cloud)
+    
+function refreshAllDataViews() {
+  try { renderTable(); } catch(e) { console.error("renderTable:", e); }
+  try { renderDPT(); } catch(e) { console.error("renderDPT:", e); }
+  try { renderKK(); } catch(e) { console.error("renderKK:", e); }
+  try { renderMutasi(); } catch(e) { console.error("renderMutasi:", e); }
+  try { updateDashboard(); } catch(e) { console.error("updateDashboard:", e); }
+  try { initChart(); } catch(e) { console.error("initChart:", e); }
+}
+
+// Ambil seluruh baris secara bertahap agar tidak terpotong batas maksimum
+// hasil REST Supabase (misalnya 1.000 baris per permintaan).
+async function fetchAllRows(tableName, pageSize = 500) {
+    const allRows = [];
+    for (let from = 0; ; from += pageSize) {
+        const to = from + pageSize - 1;
+        const { data, error } = await supabaseClient
+            .from(tableName)
+            .select('*')
+            .order('id', { ascending: true })
+            .range(from, to);
+        if (error) throw error;
+        const batch = Array.isArray(data) ? data : [];
+        allRows.push(...batch);
+        if (batch.length < pageSize) break;
+    }
+    return allRows;
+}
+
+async function loadData(refreshUI = true) {
+      if (isConnected && supabaseClient) {
+        try {
+          const [cloudPenduduk, cloudMutasi] = await Promise.all([
+              fetchAllRows('penduduk'),
+              fetchAllRows('mutasi_desa')
+          ]);
+
+// Jangan menimpa data lokal lama dengan array kosong dari cloud.
+          let localPenduduk = [];
+          let localMutasi = [];
+          try { localPenduduk = JSON.parse(localStorage.getItem("buku_induk") || "[]"); } catch(e) {}
+          try { localMutasi = JSON.parse(localStorage.getItem("mutasi_desa") || "[]"); } catch(e) {}
+
+          dataset = cloudPenduduk.length > 0 ? cloudPenduduk : localPenduduk;
+          mutasiData = cloudMutasi.length > 0 ? cloudMutasi : localMutasi;
+          mergeLocalStatusPekerjaan();
+
+          console.log("Data cloud penduduk:", cloudPenduduk.length);
+          console.log("Data lokal penduduk:", localPenduduk.length);
+          console.log("Data yang ditampilkan:", dataset.length);
+          
+          // Simpan hasil yang benar-benar dipakai; jangan menghapus backup lokal
+          // jika tabel Supabase sedang kosong.
+          const newPenduduk = JSON.stringify(dataset);
+const oldPenduduk = localStorage.getItem('buku_induk');
+
+if (newPenduduk !== oldPenduduk) {
+    localStorage.setItem('buku_induk', newPenduduk);
+}
+
+const newMutasi = JSON.stringify(mutasiData);
+const oldMutasi = localStorage.getItem('mutasi_desa');
+
+if (newMutasi !== oldMutasi) {
+    localStorage.setItem('mutasi_desa', newMutasi);
+}
+        } catch (e) {
+          console.error("Gagal sinkron cloud, menggunakan data lokal:", e);
+          showToast('Koneksi database gagal. Menggunakan data lokal sementara.', 'error');
+          loadLocalFallback();
+        }
+      } else {
+        loadLocalFallback();
+      }
+
+      if (refreshUI) {
+        const activePage = document.querySelector(".page:not(.hidden)")?.id || "dashboard";
+        if (activePage === "penduduk") renderTable(document.getElementById("globalSearchInput")?.value || "");
+        else if (activePage === "dpt") renderDPT();
+        else if (activePage === "kk") renderKK();
+        else if (activePage === "mutasi") renderMutasi();
+        else if (activePage === "pendidikanData") renderPendidikanData();
+        else if (activePage === "pekerjaanData") renderPekerjaanData();
+        else if (activePage === "statusPekerjaanData") renderStatusPekerjaanData();
+        else if (activePage === "umurData") renderUmurData();
+        updateDashboard();
+      }
+
+      applyAllTablePagination();
+}
+
+function mergeLocalStatusPekerjaan() {
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem("status_pekerjaan_map")) || {}; } catch(e) {}
+    dataset.forEach(item => {
+        if (!item.statusPekerjaan && item.id && map[item.id]) item.statusPekerjaan = map[item.id];
+    });
+}
+
+function saveLocalStatusPekerjaan(id, value) {
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem("status_pekerjaan_map")) || {}; } catch(e) {}
+    if (value) map[id] = value; else delete map[id];
+    localStorage.setItem("status_pekerjaan_map", JSON.stringify(map));
+}
+
+    function loadLocalFallback() {
+      try {
+        dataset = JSON.parse(localStorage.getItem('buku_induk')) || [];
+      } catch (e) {
+        dataset = [];
+      }
+
+      try {
+        mutasiData = JSON.parse(localStorage.getItem('mutasi_desa')) || [];
+      } catch (e) {
+        mutasiData = [];
+      }
+      mergeLocalStatusPekerjaan();
+    }
+// =========================
+// SIMPAN KE LOCAL STORAGE
+// =========================
+function saveLocalStorage() {
+    localStorage.setItem('buku_induk', JSON.stringify(dataset));
+    localStorage.setItem('mutasi_desa', JSON.stringify(mutasiData));
+}
+
+async function syncLocalToSupabase() {
+
+    if (!isConnected || !supabaseClient) return;
+
+    const btn = document.getElementById("btnSyncToCloud");
+
+    if (btn) {
+        btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Menyinkronkan...`;
+        btn.disabled = true;
+    }
+
+    try {
+
+        const localP = JSON.parse(localStorage.getItem("buku_induk")) || [];
+        const localM = JSON.parse(localStorage.getItem("mutasi_desa")) || [];
+
+        if (localP.length) {
+            const { error } = await supabaseClient
+                .from("penduduk")
+                .upsert(localP);
+
+            if (error) throw error;
+        }
+
+        if (localM.length) {
+            const { error } = await supabaseClient
+                .from("mutasi_desa")
+                .upsert(localM);
+
+            if (error) throw error;
+        }
+
+        showToast("Sinkronisasi data berhasil!", "success");
+        await loadData();
+
+    } catch (err) {
+
+        console.error(err);
+        showToast("Gagal mengupload beberapa baris data.", "error");
+
+    } finally {
+
+        if (btn) {
+            btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Upload Data Lokal ke Cloud`;
+            btn.disabled = false;
+        }
+
+    }
+}
+
+    // Modal Handlers
+    function openModal() {
+      clearForm();
+      if (sessionStorage.getItem('desa_user_role') === 'Warga') {
+        showToast('Akses ditolak: Pengunjung tidak diizinkan menambah data.', 'error');
+        return;
+      }
+      document.getElementById('modalTitle').innerText = "Tambah Data Penduduk Baru";
+      document.getElementById('modalPenduduk').classList.replace('hidden', 'flex');
+      setTimeout(() => {
+        document.getElementById('modalContainer').classList.replace('scale-95', 'scale-100');
+      }, 50);
+    }
+
+    function closeModal() {
+      document.getElementById('modalContainer').classList.replace('scale-100', 'scale-95');
+      setTimeout(() => {
+        document.getElementById('modalPenduduk').classList.replace('flex', 'hidden');
+        clearForm();
+      }, 150);
+    }
+
+    function clearForm() {
+      document.getElementById('editId').value = '';
+      document.getElementById('nik').value = '';
+      document.getElementById('kkInput').value = '';
+      document.getElementById('nama').value = '';
+      document.getElementById('jk').value = 'L';
+      document.getElementById('tempat').value = '';
+      document.getElementById('tanggal').value = '';
+      document.getElementById('agama').value = 'Islam';
+      document.getElementById('pendidikan').value = '';
+      document.getElementById('pekerjaan').value = '';
+      document.getElementById('statusPekerjaan').value = '';
+      document.getElementById('statusKawin').value = 'Belum Kawin';
+      document.getElementById('statusKeluarga').value = 'Kepala Keluarga';
+      document.getElementById('rt').value = '';
+      document.getElementById('rw').value = '';
+      document.getElementById('dusun').value = '';
+      document.getElementById('nohp').value = '';
+      document.getElementById('alamat').value = '';
+    }
+
+    function openSettingsModal() {
+      document.getElementById('modalSettings').classList.replace('hidden', 'flex');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('modalSettings').classList.replace('flex', 'hidden');
+    }
+
+   // =====================================================
+// SAVE PENDUDUK (ULTRA TURBO)
+// =====================================================
+async function savePenduduk() {
+
+    if (sessionStorage.getItem("desa_user_role") === "Warga") {
+        showToast("Akses ditolak.", "error");
+        return;
+    }
+
+    const btn = document.getElementById("btnSave");
+    const original = btn ? btn.innerHTML : "Simpan Data";
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML =
+            `<i class="fa-solid fa-spinner animate-spin"></i> Menyimpan...`;
+    }
+
+    try {
+
+        // ==========================
+        // AMBIL DATA FORM
+        // ==========================
+
+        const editId =
+            document.getElementById("editId").value.trim();
+
+        const data = {
+            id: editId ||
+                ("id_" + Date.now() + "_" +
+                Math.random().toString(36).slice(2, 8)),
+
+            nik: document.getElementById("nik").value.trim(),
+            kk: document.getElementById("kkInput").value.trim(),
+            nama: document.getElementById("nama").value.trim(),
+
+            jk: document.getElementById("jk").value,
+            tempat: document.getElementById("tempat").value.trim(),
+            tanggal: document.getElementById("tanggal").value,
+
+            agama: document.getElementById("agama").value,
+            pendidikan: document.getElementById("pendidikan").value.trim(),
+            pekerjaan: document.getElementById("pekerjaan").value.trim(),
+
+            statusPekerjaan:
+                document.getElementById("statusPekerjaan")
+                    ? document.getElementById("statusPekerjaan").value
+                    : "",
+
+            statusKawin:
+                document.getElementById("statusKawin").value,
+
+            statusKeluarga:
+                document.getElementById("statusKeluarga").value,
+
+            rt: document.getElementById("rt").value.trim(),
+            rw: document.getElementById("rw").value.trim(),
+            dusun: document.getElementById("dusun").value.trim(),
+
+            nohp: document.getElementById("nohp").value.trim(),
+            alamat: document.getElementById("alamat").value.trim()
+        };
+
+
+        // ==========================
+        // VALIDASI
+        // ==========================
+
+        if (!/^\d{16}$/.test(data.nik)) {
+            showToast(
+                "NIK harus tepat 16 digit angka.",
+                "error"
+            );
+            return;
+        }
+
+        if (!/^\d{16}$/.test(data.kk)) {
+            showToast(
+                "Nomor KK harus tepat 16 digit angka.",
+                "error"
+            );
+            return;
+        }
+
+        if (!data.nama) {
+            showToast(
+                "Nama wajib diisi.",
+                "error"
+            );
+            return;
+        }
+
+
+        // ==========================
+        // CEK NIK DUPLIKAT
+        // ==========================
+
+        const nikDuplicateLocal = dataset.find(item => {
+
+            // Saat EDIT, jangan anggap data dirinya sendiri sebagai duplikat
+            if (
+                editId &&
+                String(item.id) === String(editId)
+            ) {
+                return false;
+            }
+
+            return String(item.nik).trim() === data.nik;
+
+        });
+
+
+        if (nikDuplicateLocal) {
+
+            showToast(
+                "NIK " + data.nik +
+                " sudah terdaftar atas nama " +
+                (nikDuplicateLocal.nama || "penduduk lain") +
+                ". Data tidak dapat disimpan.",
+                "error"
+            );
+
+            return;
+        }
+
+
+        // ==========================
+        // HITUNG UMUR
+        // ==========================
+
+        data._age = getAge(data.tanggal);
+
+
+        // ==========================
+        // SIMPAN KE SUPABASE
+        // ==========================
+
+        if (isConnected && supabaseClient) {
+
+            const cloudData = { ...data };
+
+            delete cloudData._age;
+
+            if (
+                typeof hasStatusPekerjaanColumn !== "undefined" &&
+                !hasStatusPekerjaanColumn
+            ) {
+                delete cloudData.statusPekerjaan;
+            }
+
+            // CEK NIK LANGSUNG KE DATABASE.
+            // Ini melindungi dari cache lokal yang belum memuat data terbaru
+            // atau operator lain yang sedang memakai aplikasi.
+            const { data: nikCloudDuplicate, error: nikCheckError } =
+                await supabaseClient
+                    .from("penduduk")
+                    .select("id,nama")
+                    .eq("nik", data.nik)
+                    .neq("id", data.id)
+                    .limit(1)
+                    .maybeSingle();
+
+            if (nikCheckError) {
+                throw new Error(
+                    "Gagal memeriksa NIK ke database: " +
+                    (nikCheckError.message || "Kesalahan tidak diketahui")
+                );
+            }
+
+            if (nikCloudDuplicate) {
+                showToast(
+                    "NIK " + data.nik + " sudah terdaftar atas nama " +
+                    (nikCloudDuplicate.nama || "penduduk lain") +
+                    ". Data ditolak.",
+                    "error"
+                );
+                return;
+            }
+
+            const { error } =
+                await supabaseClient
+                    .from("penduduk")
+                    .upsert(
+                        cloudData,
+                        {
+                            onConflict: "id"
+                        }
+                    );
+
+
+            if (error) {
+
+                console.error(
+                    "Supabase save error:",
+                    error
+                );
+
+
+                // ==========================
+                // KHUSUS NIK DUPLIKAT
+                // ==========================
+
+                if (error.code === "23505") {
+                    const duplicateText = (
+                        (error.message || "") + " " +
+                        (error.details || "") + " " +
+                        (error.hint || "")
+                    ).toLowerCase();
+
+                    if (
+                        duplicateText.includes("nik") ||
+                        duplicateText.includes("penduduk_nik_unique_idx")
+                    ) {
+                        showToast(
+                            "NIK " + data.nik +
+                            " sudah terdaftar. Data ditolak.",
+                            "error"
+                        );
+                        return;
+                    }
+                }
+
+
+                throw new Error(
+                    error.message ||
+                    "Data gagal disimpan ke Supabase."
+                );
+            }
+        }
+
+
+        // ==========================
+        // UPDATE DATASET LOKAL
+        // ==========================
+
+        const index = dataset.findIndex(
+            item =>
+                String(item.id) === String(data.id)
+        );
+
+
+        if (index >= 0) {
+
+            dataset[index] = {
+                ...dataset[index],
+                ...data
+            };
+
+        } else {
+
+            dataset.push(data);
+
+        }
+
+
+        // Cache penduduk: cloud menjadi sumber utama saat online.
+        // Tulis cache lokal di waktu senggang agar tidak menahan respons tombol.
+        const persistResidentCache = () => {
+            try {
+                localStorage.setItem("buku_induk", JSON.stringify(dataset));
+            } catch (storageError) {
+                console.warn("Cache penduduk lokal tidak dapat diperbarui:", storageError);
+            }
+        };
+
+        if (isConnected) {
+            if ("requestIdleCallback" in window) {
+                requestIdleCallback(persistResidentCache, { timeout: 1500 });
+            } else {
+                setTimeout(persistResidentCache, 0);
+            }
+        } else {
+            persistResidentCache();
+        }
+
+
+        if (
+            typeof saveLocalStatusPekerjaan ===
+            "function"
+        ) {
+            saveLocalStatusPekerjaan(
+                data.id,
+                data.statusPekerjaan
+            );
+        }
+
+
+        // ==========================
+        // REFRESH TAMPILAN
+        // ==========================
+
+        const activePage = document.querySelector(".page:not(.hidden)")?.id;
+        if (activePage === "penduduk") {
+            const searchValue = document.getElementById("globalSearchInput")?.value || "";
+            renderTable(searchValue);
+        } else if (activePage === "dpt") {
+            renderDPT();
+        } else if (activePage === "kk") {
+            renderKK();
+        } else if (activePage === "pendidikanData") {
+            renderPendidikanData();
+        } else if (activePage === "pekerjaanData") {
+            renderPekerjaanData();
+        } else if (activePage === "statusPekerjaanData") {
+            renderStatusPekerjaanData();
+        } else if (activePage === "umurData") {
+            renderUmurData();
+        }
+
+        updateDashboard();
+
+
+        // ==========================
+        // TUTUP MODAL
+        // ==========================
+
+        closeModal();
+
+
+        showToast(
+            isConnected
+                ? "Data berhasil disimpan ke Supabase."
+                : "Data berhasil disimpan secara lokal.",
+            "success"
+        );
+
+
+    } catch (err) {
+
+        console.error(
+            "SAVE PENDUDUK ERROR:",
+            err
+        );
+
+        showToast(
+            "Gagal menyimpan: " +
+            (err.message ||
+                "Kesalahan tidak diketahui"),
+            "error"
+        );
+
+    } finally {
+
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        }
+
+    }
+}
+    // =====================================================
+// EDIT PENDUDUK (OPTIMIZED)
+// =====================================================
+function editPenduduk(id) {
+
+    if (sessionStorage.getItem("desa_user_role") === "Warga") {
+        showToast("Akses ditolak.", "error");
+        return;
+    }
+
+    const data = dataset.find(item => item.id === id);
+
+    if (!data) {
+        showToast("Data tidak ditemukan.", "error");
+        return;
+    }
+
+    // Isi Form
+    $("editId").value = data.id;
+
+    $("nik").value = data.nik ?? "";
+    $("kkInput").value = data.kk ?? "";
+    $("nama").value = data.nama ?? "";
+
+    $("jk").value = data.jk ?? "L";
+
+    $("tempat").value = data.tempat ?? "";
+    $("tanggal").value = data.tanggal ?? "";
+
+    $("agama").value = data.agama ?? "Islam";
+    $("pendidikan").value = data.pendidikan ?? "";
+    $("pekerjaan").value = data.pekerjaan ?? "";
+    $("statusPekerjaan").value = data.statusPekerjaan ?? "";
+
+    $("statusKawin").value = data.statusKawin ?? "Belum Kawin";
+    $("statusKeluarga").value = data.statusKeluarga ?? "Kepala Keluarga";
+
+    $("rt").value = data.rt ?? "";
+    $("rw").value = data.rw ?? "";
+
+    $("dusun").value = data.dusun ?? "";
+
+    $("nohp").value = data.nohp ?? "";
+    $("alamat").value = data.alamat ?? "";
+
+    $("modalTitle").textContent = "Edit Data Penduduk";
+
+    $("modalPenduduk").classList.remove("hidden");
+    $("modalPenduduk").classList.add("flex");
+
+    requestAnimationFrame(() => {
+
+        $("modalContainer").classList.remove("scale-95");
+        $("modalContainer").classList.add("scale-100");
+
+    });
+
+}
+
+    // =====================================================
+// DELETE PENDUDUK (ULTRA FAST)
+// =====================================================
+async function deletePenduduk(id) {
+
+    if (sessionStorage.getItem("desa_user_role") === "Warga") {
+        showToast("Akses ditolak.", "error");
+        return;
+    }
+
+    if (!confirm("Apakah Anda yakin ingin menghapus data ini?")) {
+        return;
+    }
+
+    try {
+
+        // ==========================
+        // Hapus dari Cloud
+        // ==========================
+        if (isConnected && supabaseClient) {
+
+            const { error } = await supabaseClient
+                .from("penduduk")
+                .delete()
+                .eq("id", id);
+
+            if (error) throw error;
+
+        }
+
+        // ==========================
+        // Hapus dari Dataset (lebih cepat)
+        // ==========================
+        const index = dataset.findIndex(item => item.id === id);
+
+        if (index !== -1) {
+            dataset.splice(index, 1);
+        }
+
+        saveLocalStorage();
+
+        // ==========================
+        // Render Setelah Browser Siap
+        // ==========================
+        requestAnimationFrame(() => {
+
+            renderTable();
+            renderDPT();
+            renderKK();
+            updateDashboard();
+
+        });
+
+        showToast("Data berhasil dihapus.", "success");
+
+    }
+    catch (err) {
+
+        console.error(err);
+
+        showToast("Gagal menghapus data.", "error");
+
+    }
+
+}
+
+   // =====================================================
+// BUAT MUTASI (OPTIMIZED)
+// =====================================================
+function buatMutasi(id) {
+
+    if (sessionStorage.getItem("desa_user_role") === "Warga") {
+        showToast("Akses ditolak.", "error");
+        return;
+    }
+
+    // Cari data lebih cepat
+    const data = dataset.find(item => item.id === id);
+
+    if (!data) {
+        showToast("Data tidak ditemukan.", "error");
+        return;
+    }
+
+    const jenisInput = prompt(
+        "Jenis Mutasi:\n\nLahir\nDatang\nPindah\nMeninggal"
+    );
+
+    if (!jenisInput) return;
+
+    const jenis = jenisInput.trim().toLowerCase();
+
+    const jenisMap = {
+        lahir: "Lahir",
+        datang: "Datang",
+        pindah: "Pindah",
+        meninggal: "Meninggal"
+    };
+
+    if (!jenisMap[jenis]) {
+        showToast("Jenis mutasi tidak valid.", "error");
+        return;
+    }
+
+    const keterangan = (prompt("Keterangan Mutasi:") || "").trim();
+
+    saveMutasiEntry(
+        data.nama,
+        jenisMap[jenis],
+        new Date().toISOString().slice(0, 10),
+        keterangan
+    );
+
+}
+
+    // =====================================================
+// MUTASI (OPTIMIZED)
+// =====================================================
+
+// Buka Modal Mutasi
+function openDirectMutasiModal() {
+    if (sessionStorage.getItem("desa_user_role") === "Warga") { showToast("Akses ditolak.", "error"); return; }
+    $("mutasiEditId").value = "";
+    $("mutasiModalTitle").innerHTML = '<i class="fa-solid fa-right-left text-purple-600 mr-2"></i>Catat Mutasi Baru';
+    $("mutasiNama").value = "";
+    $("mutasiJenis").value = "Pindah";
+    $("mutasiTanggal").value = new Date().toISOString().slice(0, 10);
+    $("mutasiKeterangan").value = "";
+    $("btnSaveMutasi").innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Mutasi';
+    $("modalMutasi").classList.remove("hidden");
+    $("modalMutasi").classList.add("flex");
+}
+
+function closeMutasiModal() {
+    $("modalMutasi").classList.remove("flex");
+    $("modalMutasi").classList.add("hidden");
+    $("mutasiEditId").value = "";
+}
+
+function editMutasi(id) {
+    if (sessionStorage.getItem("desa_user_role") === "Warga") { showToast("Akses ditolak.", "error"); return; }
+    const data = mutasiData.find(item => String(item.id) === String(id));
+    if (!data) { showToast("Data mutasi tidak ditemukan.", "error"); return; }
+    $("mutasiEditId").value = data.id;
+    $("mutasiNama").value = data.nama || "";
+    $("mutasiJenis").value = data.jenis || "Pindah";
+    $("mutasiTanggal").value = data.tanggal || "";
+    $("mutasiKeterangan").value = data.keterangan || "";
+    $("mutasiModalTitle").innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-600 mr-2"></i>Edit Data Mutasi';
+    $("btnSaveMutasi").innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Update Mutasi';
+    $("modalMutasi").classList.remove("hidden");
+    $("modalMutasi").classList.add("flex");
+}
+
+async function submitManualMutasi() {
+
+    if (
+        sessionStorage.getItem(
+            "desa_user_role"
+        ) === "Warga"
+    ) {
+
+        showToast(
+            "Silakan masuk sebagai Admin/Operator untuk mencatat mutasi.",
+            "error"
+        );
+
+        return;
+    }
+
+
+    const nama =
+        document
+            .getElementById("mutasiNama")
+            ?.value
+            .trim();
+
+
+    const jenis =
+        document
+            .getElementById("mutasiJenis")
+            ?.value
+            .trim();
+
+
+    const tanggal =
+        document
+            .getElementById("mutasiTanggal")
+            ?.value
+            .trim();
+
+
+    const keterangan =
+        document
+            .getElementById("mutasiKeterangan")
+            ?.value
+            .trim();
+
+
+    if (!nama) {
+
+        showToast(
+            "Nama wajib diisi.",
+            "error"
+        );
+
+        return;
+    }
+
+
+    if (!jenis) {
+
+        showToast(
+            "Jenis mutasi wajib dipilih.",
+            "error"
+        );
+
+        return;
+    }
+
+
+    if (!tanggal) {
+
+        showToast(
+            "Tanggal mutasi wajib diisi.",
+            "error"
+        );
+
+        return;
+    }
+
+
+    const button =
+        document.querySelector(
+            "#modalMutasi button[onclick*='submitManualMutasi']"
+        );
+
+
+    if (button) {
+
+        button.disabled = true;
+
+        button.dataset.oldText =
+            button.innerHTML;
+
+        button.innerHTML = `
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            Menyimpan...
+        `;
+
+    }
+
+
+    try {
+
+        const berhasil =
+            await saveMutasiEntry(
+                nama,
+                jenis,
+                tanggal,
+                keterangan
+            );
+
+
+        // JANGAN tutup modal kalau gagal
+        if (!berhasil) {
+            return;
+        }
+
+
+        closeMutasiModal();
+
+
+        // Bersihkan form
+        const namaInput =
+            document.getElementById(
+                "mutasiNama"
+            );
+
+        const ketInput =
+            document.getElementById(
+                "mutasiKeterangan"
+            );
+
+
+        if (namaInput)
+            namaInput.value = "";
+
+
+        if (ketInput)
+            ketInput.value = "";
+
+
+    } finally {
+
+        if (button) {
+
+            button.disabled = false;
+
+            button.innerHTML =
+                button.dataset.oldText ||
+                "Simpan";
+
+        }
+
+    }
+
+}
+
+// =====================================================
+// SIMPAN / UPDATE MUTASI
+// =====================================================
+async function saveMutasiEntry(
+    nama,
+    jenis,
+    tanggal,
+    keterangan,
+    existingId = null
+) {
+
+    if (sessionStorage.getItem("desa_user_role") === "Warga") {
+        showToast(
+            "Akses ditolak. Silakan masuk sebagai Admin/Operator.",
+            "error"
+        );
+        return false;
+    }
+
+    nama = String(nama || "").trim();
+    jenis = String(jenis || "").trim();
+    tanggal = String(tanggal || "").trim();
+    keterangan = String(keterangan || "").trim();
+
+    if (!nama) {
+        showToast("Nama wajib diisi.", "error");
+        return false;
+    }
+
+    if (!jenis) {
+        showToast("Jenis mutasi wajib dipilih.", "error");
+        return false;
+    }
+
+    if (!tanggal) {
+        showToast("Tanggal mutasi wajib diisi.", "error");
+        return false;
+    }
+
+
+    const entry = {
+        id: existingId || (
+            "mut_" +
+            Date.now() +
+            "_" +
+            Math.random()
+                .toString(36)
+                .substring(2, 8)
+        ),
+
+        nama,
+        jenis,
+        tanggal,
+        keterangan
+    };
+
+
+    try {
+
+        // =============================================
+        // SIMPAN KE SUPABASE
+        // =============================================
+
+        if (!isConnected || !supabaseClient) {
+            throw new Error(
+                "Supabase belum terhubung."
+            );
+        }
+
+
+        console.log(
+            "Menyimpan mutasi:",
+            entry
+        );
+
+
+        const { data, error } =
+            await supabaseClient
+                .from("mutasi_desa")
+                .upsert(
+                    entry,
+                    {
+                        onConflict: "id"
+                    }
+                )
+                .select()
+                .single();
+
+
+        if (error) {
+            console.error(
+                "SUPABASE MUTASI ERROR:",
+                error
+            );
+
+            throw error;
+        }
+
+
+        console.log(
+            "Mutasi berhasil disimpan:",
+            data
+        );
+
+
+        // =============================================
+        // UPDATE DATA DI BROWSER
+        // =============================================
+
+        const savedData = data || entry;
+
+        const index =
+            mutasiData.findIndex(
+                item =>
+                    String(item.id) ===
+                    String(savedData.id)
+            );
+
+
+        if (index >= 0) {
+
+            mutasiData[index] = {
+                ...mutasiData[index],
+                ...savedData
+            };
+
+        } else {
+
+            mutasiData.unshift(savedData);
+
+        }
+
+
+        // =============================================
+        // CACHE LOKAL
+        // =============================================
+
+        try {
+
+            localStorage.setItem(
+                "mutasi_desa",
+                JSON.stringify(mutasiData)
+            );
+
+        } catch (storageError) {
+
+            console.warn(
+                "Cache mutasi gagal:",
+                storageError
+            );
+
+        }
+
+
+        // =============================================
+        // RENDER
+        // =============================================
+
+        renderMutasi();
+
+
+        showToast(
+            existingId
+                ? "Data mutasi berhasil diperbarui."
+                : "Data mutasi berhasil disimpan.",
+            "success"
+        );
+
+
+        return true;
+
+
+    } catch (error) {
+
+        console.error(
+            "SAVE MUTASI ERROR:",
+            error
+        );
+
+
+        let message =
+            "Gagal menyimpan data mutasi.";
+
+
+        if (error?.message) {
+            message +=
+                " " + error.message;
+        }
+
+
+        showToast(
+            message,
+            "error"
+        );
+
+
+        return false;
+    }
+
+}
+
+async function deleteMutasi(id) {
+
+    if (
+        sessionStorage.getItem(
+            "desa_user_role"
+        ) === "Warga"
+    ) {
+
+        showToast(
+            "Akses ditolak.",
+            "error"
+        );
+
+        return;
+    }
+
+
+    if (
+        !confirm(
+            "Hapus catatan mutasi ini?"
+        )
+    ) {
+        return;
+    }
+
+
+    try {
+
+        const { error } =
+            await supabaseClient
+                .from("mutasi_desa")
+                .delete()
+                .eq("id", id);
+
+
+        if (error) {
+            throw error;
+        }
+
+
+        mutasiData =
+            mutasiData.filter(
+                item =>
+                    String(item.id) !==
+                    String(id)
+            );
+
+
+        localStorage.setItem(
+            "mutasi_desa",
+            JSON.stringify(mutasiData)
+        );
+
+
+        renderMutasi();
+
+
+        showToast(
+            "Data mutasi berhasil dihapus.",
+            "success"
+        );
+
+
+    } catch (error) {
+
+        console.error(
+            "DELETE MUTASI ERROR:",
+            error
+        );
+
+
+        showToast(
+            "Gagal menghapus data mutasi. " +
+            (error.message || ""),
+            "error"
+        );
+
+    }
+
+}
+
+// RENDER TABEL PENDUDUK (OPTIMIZED)
+// =========================
+function renderTable(searchKeyword = '') {
+  const tbody = document.getElementById('tablePenduduk');
+  if (!tbody) return;
+
+  const keyword = String(searchKeyword || '').trim().toLowerCase();
+  const isWarga = sessionStorage.getItem('desa_user_role') === 'Warga';
+
+  const rows = (Array.isArray(dataset) ? dataset : []).filter(item => {
+    if (!keyword) return true;
+    return [
+      item.nik, item.kk, item.nama, item.jk, item.tempat, item.tanggal,
+      item.agama, item.pendidikan, item.pekerjaan, item.statusPekerjaan,
+      item.statusKawin, item.statusKeluarga, item.rt, item.rw,
+      item.dusun, item.nohp, item.alamat, item.id, item.created_at
+    ].some(v => String(v ?? '').toLowerCase().includes(keyword));
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="12" class="p-8 text-center text-slate-400">
+          ${keyword ? `Data "${keyword}" tidak ditemukan.` : 'Belum ada data penduduk terdaftar.'}
+        </td>
+      </tr>`;
+    return;
+  }
+
+  let html = '';
+
+  for (const item of rows) {
+    const nik = String(item.nik || '');
+    const kk = String(item.kk || '');
+    const displayNik = isWarga && nik.length >= 10 ? `${nik.slice(0,6)}******${nik.slice(-4)}` : nik;
+    const displayKk = isWarga && kk.length >= 10 ? `${kk.slice(0,6)}******${kk.slice(-4)}` : kk;
+    const age = getAge(item.tanggal);
+
+    const dptBadge = age >= 17
+      ? `<br><span class="inline-block mt-1.5 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[9px] font-bold whitespace-nowrap"><i class="fa-solid fa-check-to-slot"></i> Wajib Pilih</span>`
+      : `<br><span class="inline-block mt-1.5 px-1.5 py-0.5 bg-slate-100 text-slate-400 rounded text-[9px] font-semibold whitespace-nowrap">Belum Cukup Umur</span>`;
+
+    html += `
+    <tr class="hover:bg-slate-50 transition-colors">
+      <td class="p-4 font-mono font-medium text-slate-800">${displayNik}</td>
+      <td class="p-4 font-mono text-slate-500">${displayKk}</td>
+      <td class="p-4 font-semibold text-slate-800">${item.nama || "-"}</td>
+      <td class="p-4"><span class="px-2 py-1 rounded text-xs font-semibold ${item.jk === "L" ? "bg-blue-50 text-blue-700" : "bg-pink-50 text-pink-700"}">${item.jk || "-"}</span></td>
+      <td class="p-4 text-xs">${item.tempat || "-"},<br>${item.tanggal || "-"}${dptBadge}</td>
+      <td class="p-4">${item.agama || "-"}</td>
+      <td class="p-4 text-xs">${item.pendidikan || "-"}</td>
+      <td class="p-4 text-xs">${item.pekerjaan || "-"}</td>
+      <td class="p-4 font-mono">${item.rt || "000"}/${item.rw || "000"}</td>
+      <td class="p-4">${item.dusun || "-"}</td>
+      <td class="p-4 text-xs"><span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">${item.statusKeluarga || "-"}</span></td>
+      <td class="p-4 action-column ${isWarga ? "hidden" : ""}">
+        <div class="flex items-center justify-center gap-1.5">
+          <button onclick="buatMutasi('${item.id}')" class="bg-purple-100 hover:bg-purple-200 text-purple-700 px-2 py-1.5 rounded-lg text-xs font-semibold">Mutasi</button>
+          <button onclick="editPenduduk('${item.id}')" class="bg-amber-100 hover:bg-amber-200 text-amber-700 p-1.5 rounded-lg text-xs"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button onclick="deletePenduduk('${item.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 p-1.5 rounded-lg text-xs"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }
+  tbody.innerHTML = html;
+}
+
+
+function renderDPT() {
+
+    const tbody = document.getElementById('tableDPT');
+    if (!tbody) return;
+
+    const isWarga = sessionStorage.getItem('desa_user_role') === 'Warga';
+
+    let html = "";
+    let jumlahDPT = 0;
+
+    for (const item of dataset) {
+
+        const age = getAge(item.tanggal);
+        if (age === null || age < 17) continue;
+
+        jumlahDPT++;
+
+        const nik = item.nik || "";
+        const kk = item.kk || "";
+
+        const displayNik = isWarga
+            ? `${nik.slice(0,6)}******${nik.slice(-4)}`
+            : nik;
+
+        const displayKk = isWarga
+            ? `${kk.slice(0,6)}******${kk.slice(-4)}`
+            : kk;
+
+        html += `
+        <tr class="hover:bg-slate-50 transition-colors">
+
+            <td class="p-4 font-mono font-medium text-slate-800">
+                ${displayNik}
+            </td>
+
+            <td class="p-4 font-mono text-slate-500">
+                ${displayKk}
+            </td>
+
+            <td class="p-4 font-bold text-slate-800">
+                ${item.nama || "-"}
+            </td>
+
+            <td class="p-4 text-center">
+                <span class="px-2 py-1 rounded text-xs font-semibold ${
+                    item.jk === "L"
+                        ? "bg-blue-50 text-blue-700"
+                        : "bg-pink-50 text-pink-700"
+                }">
+                    ${item.jk || "-"}
+                </span>
+            </td>
+
+            <td class="p-4 text-xs">
+                ${item.tempat || "-"},
+                <br>
+                ${item.tanggal || "-"}
+            </td>
+
+            <td class="p-4">
+                <span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 font-bold rounded-lg text-xs">
+                    ${age} Tahun
+                </span>
+            </td>
+
+            <td class="p-4 font-mono">
+                ${item.rt || "000"}/${item.rw || "000"}
+            </td>
+
+            <td class="p-4 text-slate-700">
+                ${item.dusun || "-"}
+            </td>
+
+        </tr>
+        `;
+    }
+
+    if (jumlahDPT === 0) {
+
+        tbody.innerHTML = `
+        <tr>
+            <td colspan="8" class="p-8 text-center text-slate-400">
+                Belum ada data penduduk berhak memilih (DPT) terdaftar.
+            </td>
+        </tr>
+        `;
+
+        return;
+    }
+
+    // Render hanya sekali
+    tbody.innerHTML = html;
+    tablePageState["tableDPT"] = 1;
+    applyTablePagination("tableDPT");
+}
+    // =========================
+// RENDER DATA KARTU KELUARGA (OPTIMIZED)
+// =========================
+function renderKK() {
+
+    const tbody = document.getElementById('tableKK');
+    if (!tbody) return;
+
+    if (!Array.isArray(dataset) || dataset.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5" class="p-8 text-center text-slate-400">
+                    Tidak ada data Kartu Keluarga.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    const isWarga = sessionStorage.getItem('desa_user_role') === 'Warga';
+
+    const kkMap = new Map();
+
+    // ==========================
+    // Kelompokkan data KK
+    // ==========================
+    for (const item of dataset) {
+
+        if (!item.kk) continue;
+
+        if (!kkMap.has(item.kk)) {
+
+            kkMap.set(item.kk, {
+                kepala: "-",
+                jumlah: 0,
+                dusun: item.dusun || "-"
+            });
+
+        }
+
+        const keluarga = kkMap.get(item.kk);
+
+        keluarga.jumlah++;
+
+        if (item.statusKeluarga === "Kepala Keluarga") {
+            keluarga.kepala = item.nama || "-";
+            keluarga.dusun = item.dusun || "-";
+        }
+
+    }
+
+    if (kkMap.size === 0) {
+
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5" class="p-8 text-center text-slate-400">
+                    Tidak ada data Kartu Keluarga.
+                </td>
+            </tr>
+        `;
+
+        return;
+
+    }
+
+    // ==========================
+    // Render HTML
+    // ==========================
+    let html = "";
+
+    for (const [noKK, data] of kkMap) {
+
+        const displayNoKK = isWarga
+            ? `${noKK.slice(0,6)}******${noKK.slice(-4)}`
+            : noKK;
+
+        html += `
+        <tr class="hover:bg-slate-50 transition-colors">
+
+            <td class="p-4 font-mono font-semibold text-slate-700">
+                ${displayNoKK}
+            </td>
+
+            <td class="p-4 font-bold text-slate-800">
+                ${data.kepala}
+            </td>
+
+            <td class="p-4">
+                <span class="px-2.5 py-1 bg-orange-50 text-orange-700 rounded-full text-xs font-bold">
+                    ${data.jumlah} Anggota
+                </span>
+            </td>
+
+            <td class="p-4 text-slate-600">
+                ${data.dusun}
+            </td>
+
+            <td class="p-4 text-center action-column ${isWarga ? "hidden" : ""}">
+                <button onclick="kelolaKK('${noKK.replace("'", "\\'")}')" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold" title="Kelola anggota KK">
+                    <i class="fa-solid fa-users-gear mr-1"></i>Kelola
+                </button>
+            </td>
+
+        </tr>
+        `;
+
+    }
+
+    // Render hanya sekali
+    tbody.innerHTML = html;
+
+
+    tablePageState["tableKK"] = 1;
+    applyTablePagination("tableKK");
+}
+
+    // =========================
+// Kelola anggota KK: buka Data Penduduk dan filter berdasarkan nomor KK
+function kelolaKK(noKK) {
+    if (sessionStorage.getItem("desa_user_role") === "Warga") { showToast("Silakan masuk sebagai Admin/Operator untuk mengubah data.", "error"); return; }
+    showPage("penduduk");
+    const search = document.getElementById("globalSearchInput");
+    if (search) { search.value = noKK; search.dispatchEvent(new Event("input", { bubbles: true })); }
+    showToast("Anggota KK ditampilkan. Gunakan tombol Edit/Hapus pada tabel Penduduk.", "success");
+}
+
+// RENDER DATA MUTASI (OPTIMIZED)
+// =========================
+function renderMutasi() {
+
+    const tbody = document.getElementById("tableMutasi");
+    if (!tbody) return;
+
+    if (!Array.isArray(mutasiData) || mutasiData.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5" class="p-8 text-center text-slate-400">
+                    Belum ada riwayat mutasi penduduk.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    const isWarga = sessionStorage.getItem("desa_user_role") === "Warga";
+
+    const colorMap = {
+        "Lahir": "bg-green-50 text-green-700",
+        "Datang": "bg-blue-50 text-blue-700",
+        "Pindah": "bg-amber-50 text-amber-700",
+        "Meninggal": "bg-red-50 text-red-700"
+    };
+
+    let html = "";
+
+    for (const item of mutasiData) {
+
+        const labelColor = colorMap[item.jenis] || "bg-slate-100 text-slate-700";
+
+        html += `
+        <tr class="hover:bg-slate-50 transition-colors">
+
+            <td class="p-4 font-semibold text-slate-800">
+                ${item.nama || "-"}
+            </td>
+
+            <td class="p-4">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${labelColor}">
+                    ${item.jenis || "-"}
+                </span>
+            </td>
+
+            <td class="p-4 text-xs font-mono">
+                ${item.tanggal || "-"}
+            </td>
+
+            <td class="p-4 text-slate-500 italic text-xs">
+                ${item.keterangan || "-"}
+            </td>
+
+            <td class="p-4 text-center action-column ${isWarga ? "hidden" : ""}">
+                <div class="flex items-center justify-center gap-1.5">
+                    <button onclick="editMutasi('${item.id}')" class="bg-amber-100 hover:bg-amber-200 text-amber-700 p-1.5 rounded-lg" title="Edit">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button onclick="deleteMutasi('${item.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 p-1.5 rounded-lg" title="Hapus">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+
+        </tr>
+        `;
+    }
+
+    // Render hanya satu kali
+    tbody.innerHTML = html;
+
+
+    tablePageState["tableMutasi"] = 1;
+    applyTablePagination("tableMutasi");
+}
+    // =========================
+    // GLOBAL SEARCH
+    // =========================
+// =========================
+    // =====================================================
+    // REKAP DATA PENDIDIKAN / PEKERJAAN / STATUS / UMUR
+// =====================================================
+function getAgeGroup(age) {
+    if (age === null || !Number.isFinite(age) || age < 0) return "Tidak Diketahui";
+    if (age <= 5) return "0-5";
+    if (age <= 12) return "6-12";
+    if (age <= 17) return "13-17";
+    if (age <= 35) return "18-35";
+    if (age <= 60) return "36-60";
+    return "60+";
+}
+
+function renderPendidikanData() {
+    const tbody = document.getElementById("tablePendidikanData");
+    if (!tbody) return;
+    const keyword = "";
+    const rows = dataset.filter(x => `${x.nama||""} ${x.nik||""} ${x.pendidikan||""}`.toLowerCase().includes(keyword));
+    const counts = {};
+    dataset.forEach(x => { const v = x.pendidikan || "Belum Diisi"; counts[v] = (counts[v]||0)+1; });
+    if (!rows.length) { tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada data pendidikan.</td></tr>`; return; }
+    tbody.innerHTML = rows.map((x,i) => `<tr class="hover:bg-slate-50"><td class="p-3 md:p-4">${i+1}</td><td class="p-3 md:p-4 font-semibold">${x.nama||"-"}</td><td class="p-3 md:p-4 font-mono">${x.nik||"-"}</td><td class="p-3 md:p-4"><span class="px-2 py-1 rounded bg-blue-50 text-blue-700 font-semibold">${x.pendidikan||"Belum Diisi"}</span></td><td class="p-3 md:p-4 text-center">${counts[x.pendidikan||"Belum Diisi"]||0}</td><td class="p-3 md:p-4 text-center header-action"><button onclick="editPenduduk('${x.id}')" class="bg-amber-100 hover:bg-amber-200 text-amber-700 px-2.5 py-1.5 rounded-lg font-semibold"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button></td></tr>`).join("");
+
+    tablePageState["tablePendidikanData"] = 1;
+    applyTablePagination("tablePendidikanData");
+}
+
+function renderPekerjaanData() {
+    const tbody = document.getElementById("tablePekerjaanData");
+    if (!tbody) return;
+    const keyword = "";
+    const rows = dataset.filter(x => `${x.nama||""} ${x.nik||""} ${x.pekerjaan||""} ${x.statusPekerjaan||""}`.toLowerCase().includes(keyword));
+    if (!rows.length) { tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">Belum ada data pekerjaan.</td></tr>`; return; }
+    tbody.innerHTML = rows.map((x,i) => `<tr class="hover:bg-slate-50"><td class="p-3 md:p-4">${i+1}</td><td class="p-3 md:p-4 font-semibold">${x.nama||"-"}</td><td class="p-3 md:p-4 font-mono">${x.nik||"-"}</td><td class="p-3 md:p-4">${x.pekerjaan||"Belum Diisi"}</td><td class="p-3 md:p-4">${x.statusPekerjaan||"Belum Diisi"}</td><td class="p-3 md:p-4 text-center header-action"><button onclick="editPenduduk('${x.id}')" class="bg-amber-100 hover:bg-amber-200 text-amber-700 px-2.5 py-1.5 rounded-lg font-semibold"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button></td></tr>`).join("");
+
+    tablePageState["tablePekerjaanData"] = 1;
+    applyTablePagination("tablePekerjaanData");
+}
+
+function renderStatusPekerjaanData() {
+    const tbody = document.getElementById("tableStatusPekerjaanData");
+    if (!tbody) return;
+    const counts = {};
+    dataset.forEach(x => { const v = x.statusPekerjaan || "Belum Diisi"; counts[v] = (counts[v]||0)+1; });
+    const total = dataset.length || 1;
+    tbody.innerHTML = Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<tr><td class="p-3 md:p-4 font-semibold">${k}</td><td class="p-3 md:p-4">${v}</td><td class="p-3 md:p-4">${Math.round(v/total*100)}%</td></tr>`).join("") || `<tr><td colspan="3" class="p-8 text-center text-slate-400">Belum ada data.</td></tr>`;
+
+    tablePageState["tableStatusPekerjaanData"] = 1;
+    applyTablePagination("tableStatusPekerjaanData");
+}
+
+function renderUmurData() {
+    const tbody = document.getElementById("tableUmurData");
+    if (!tbody) return;
+    const groups = {"0-5":0,"6-12":0,"13-17":0,"18-35":0,"36-60":0,"60+":0,"Tidak Diketahui":0};
+    dataset.forEach(x => { const g = getAgeGroup(getAge(x.tanggal)); if (groups[g] !== undefined) groups[g]++; });
+    const total = dataset.length || 1;
+    tbody.innerHTML = Object.entries(groups).map(([k,v]) => `<tr><td class="p-3 md:p-4 font-semibold">${k} tahun</td><td class="p-3 md:p-4">${v}</td><td class="p-3 md:p-4">${Math.round(v/total*100)}%</td></tr>`).join("");
+
+    tablePageState["tableUmurData"] = 1;
+    applyTablePagination("tableUmurData");
+}
+
+function renderDataReferencePages() {
+    renderPendidikanData();
+    renderPekerjaanData();
+    renderStatusPekerjaanData();
+    renderUmurData();
+}
+
+// Satu sumber perhitungan untuk seluruh grafik dashboard.
+function refreshChartsFast() {
+    const normalizeLabel = (value, fallback = "Belum Diisi") => {
+        const clean = String(value ?? "").replace(/\s+/g, " ").trim();
+        return clean || fallback;
+    };
+    const countNormalized = (key, fallback = "Belum Diisi") => {
+        const groups = new Map();
+        for (const person of dataset) {
+            const label = normalizeLabel(person[key], fallback);
+            const normalized = label.toLocaleLowerCase("id-ID");
+            if (!groups.has(normalized)) groups.set(normalized, { label, count: 0 });
+            groups.get(normalized).count++;
+        }
+        return [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "id"));
+    };
+    const setChart = (chart, labels, values, colors) => {
+        if (!chart || !chart.data || !chart.data.datasets || !chart.data.datasets[0]) return;
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = values;
+        if (colors) chart.data.datasets[0].backgroundColor = colors;
+        if (chart.config && chart.config.type === "bar" && chart.canvas && chart.canvas.parentElement) {
+            const dynamicHeight = Math.max(240, Math.min(520, 76 + labels.length * 34));
+            chart.canvas.parentElement.style.height = dynamicHeight + "px";
+            chart.options = chart.options || {};
+            chart.options.scales = chart.options.scales || {};
+            chart.options.scales.y = chart.options.scales.y || {};
+            chart.options.scales.y.ticks = chart.options.scales.y.ticks || {};
+            chart.options.scales.y.ticks.autoSkip = false;
+        }
+        chart.update("none");
+    };
+
+    let laki = 0, perempuan = 0, wajib = 0, belum = 0, tanggalTidakValid = 0;
+    const umur = { "0-5":0, "6-12":0, "13-17":0, "18-35":0, "36-60":0, "60+":0, "Tidak Diketahui":0 };
+
+    for (const person of dataset) {
+        const jk = String(person.jk || "").trim().toUpperCase();
+        if (jk === "L") laki++;
+        else if (jk === "P") perempuan++;
+
+        const age = getAge(person.tanggal);
+        if (age === null) {
+            tanggalTidakValid++;
+            umur["Tidak Diketahui"]++;
+        } else {
+            if (age >= 17) wajib++;
+            else belum++;
+            if (age <= 5) umur["0-5"]++;
+            else if (age <= 12) umur["6-12"]++;
+            else if (age <= 17) umur["13-17"]++;
+            else if (age <= 35) umur["18-35"]++;
+            else if (age <= 60) umur["36-60"]++;
+            else umur["60+"]++;
+        }
+    }
+
+    const agama = countNormalized("agama");
+    const dusun = countNormalized("dusun");
+    const pendidikan = countNormalized("pendidikan");
+    const status = countNormalized("statusKeluarga");
+    const pekerjaan = countNormalized("pekerjaan");
+
+    setChart(chartJK, ["Laki-laki", "Perempuan"], [laki, perempuan]);
+    setChart(chartAgama, agama.map(x => x.label), agama.map(x => x.count));
+    setChart(chartDPT,
+        ["Usia 17 tahun ke atas", "Di bawah 17 tahun", "Tanggal lahir belum valid"],
+        [wajib, belum, tanggalTidakValid],
+        ["#059669", "#f59e0b", "#94a3b8"]
+    );
+    setChart(chartDusun, dusun.map(x => x.label), dusun.map(x => x.count));
+    setChart(chartPendidikan, pendidikan.map(x => x.label), pendidikan.map(x => x.count));
+    setChart(chartUmur, Object.keys(umur), Object.values(umur));
+    setChart(chartStatus, status.map(x => x.label), status.map(x => x.count));
+    setChart(chartPekerjaan, pekerjaan.map(x => x.label), pekerjaan.map(x => x.count));
+}
+
+// =========================
+function updateDashboard() {
+
+    let total = dataset.length;
+    let laki = 0;
+    let perempuan = 0;
+    let wajibPilih = 0;
+
+    const kkSet = new Set();
+
+    for (const item of dataset) {
+
+        if (item.jk === "L") {
+            laki++;
+        } else if (item.jk === "P") {
+            perempuan++;
+        }
+
+        if (item.kk) {
+            kkSet.add(item.kk);
+        }
+
+        const age = getAge(item.tanggal);
+        if (age !== null && age >= 17) wajibPilih++;
+
+    }
+
+    document.getElementById("totalPenduduk").textContent = total;
+    document.getElementById("totalLaki").textContent = laki;
+    document.getElementById("totalPerempuan").textContent = perempuan;
+    document.getElementById("totalKK").textContent = kkSet.size;
+    document.getElementById("totalPemilih").textContent = wajibPilih;
+
+    // Chart dibuat sekali saat aplikasi dimuat. Setelah itu cukup perbarui datanya.
+    if (chartJK && chartAgama && chartDPT && chartDusun &&
+        chartPendidikan && chartUmur && chartStatus && chartPekerjaan) {
+        refreshChartsFast();
+    } else {
+        initChart();
+    }
+}
+
+   // =========================
+// UPDATE CHART DATA (TURBO)
+// =========================
+function updateChartData() {
+    if (chartJK && chartAgama && chartDPT && chartDusun &&
+        chartPendidikan && chartUmur && chartStatus && chartPekerjaan) {
+        refreshChartsFast();
+    } else {
+        initChart();
+    }
+}
+
+    // UTILITIES - EXPORT & BACKUP
+    function exportExcel() {
+      if (sessionStorage.getItem('desa_user_role') === 'Warga') {
+        showToast('Akses ditolak: Pengunjung tidak dapat mengunduh data penuh.', 'error');
+        return;
+      }
+
+      if(dataset.length === 0) {
+        showToast('Tidak ada data kependudukan untuk diekspor', 'error');
+        return;
+      }
+      
+      const cleanData = dataset.map(item => ({
+        "NIK": item.nik,
+        "Nomor KK": item.kk,
+        "Nama Lengkap": item.nama,
+        "Jenis Kelamin": item.jk,
+        "Tempat Lahir": item.tempat,
+        "Tanggal Lahir": item.tanggal,
+        "Usia": getAge(item.tanggal),
+        "Kelayakan Pemilu (DPT)": getAge(item.tanggal) >= 17 ? "Wajib Pilih" : "Belum Cukup Umur",
+        "Agama": item.agama,
+        "Pendidikan Terakhir": item.pendidikan,
+        "Pekerjaan": item.pekerjaan,
+        "RT": item.rt,
+        "RW": item.rw,
+        "Dusun": item.dusun,
+        "Status Kawin": item.statusKawin,
+        "Hubungan Keluarga": item.statusKeluarga,
+        "No. HP": item.nohp,
+        "Alamat Lengkap": item.alamat
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(cleanData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Data Penduduk');
+      
+      if(mutasiData.length > 0) {
+        const cleanMutasi = mutasiData.map(m => ({
+          "Nama Penduduk": m.nama,
+          "Jenis Mutasi": m.jenis,
+          "Tanggal Mutasi": m.tanggal,
+          "Keterangan": m.keterangan
+        }));
+        const wsMutasi = XLSX.utils.json_to_sheet(cleanMutasi);
+        XLSX.utils.book_append_sheet(wb, wsMutasi, 'Data Mutasi');
+      }
+
+      XLSX.writeFile(wb, 'Buku_Induk_Penduduk_Desa.xlsx');
+      showToast('Data berhasil diekspor ke format Excel!', 'success');
+    }
+
+    // Fungsi Tambahan: Ekspor PDF Formal (Kop Surat & Tanda Tangan)
+    function exportPDF() {
+      if (sessionStorage.getItem('desa_user_role') === 'Warga') {
+        showToast('Akses ditolak: Pengunjung tidak dapat mengunduh data penuh.', 'error');
+        return;
+      }
+
+      if (dataset.length === 0) {
+        showToast('Tidak ada data kependudukan untuk diekspor', 'error');
+        return;
+      }
+
+      showToast('Sedang memproses dan menyusun berkas PDF...', 'info');
+
+      // Buat container bayangan khusus untuk PDF printout
+      const element = document.createElement('div');
+      element.className = 'p-10 bg-white text-slate-900';
+      element.style.width = '1050px'; // Lebar nyaman untuk layout lanskap
+
+      // Template dokumen berstandard formal pemerintahan desa
+      let htmlContent = `
+        <div class="text-center border-b-4 border-double border-slate-900 pb-4 mb-6">
+          <h1 class="text-2xl font-bold uppercase tracking-wide">Pemerintah Kabupaten Indramayu</h1>
+          <h2 class="text-lg font-bold uppercase tracking-wide">Kecamatan Sindang</h2>
+          <h3 class="text-3xl font-black text-emerald-800 uppercase tracking-wider">Desa Rambatan Wetan</h3>
+          <p class="text-[11px] text-slate-500 mt-1">Alamat Kantor: Jl. Raya Rambatan Wetan No. 01 Kode Pos 45215</p>
+        </div>
+        
+        <div class="text-center mb-6">
+          <h4 class="text-xl font-bold uppercase underline tracking-wider">Buku Induk Kependudukan Desa</h4>
+          <p class="text-xs text-slate-500 mt-1">Tanggal Ekspor: ${new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        </div>
+
+        <table class="w-full text-[10px] text-left border-collapse border border-slate-400">
+          <thead>
+            <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-400">
+              <th class="border border-slate-400 p-2">NIK</th>
+              <th class="border border-slate-400 p-2">Nomor KK</th>
+              <th class="border border-slate-400 p-2">Nama Lengkap</th>
+              <th class="border border-slate-400 p-2 text-center">JK</th>
+              <th class="border border-slate-400 p-2">TTL & Kelayakan DPT</th>
+              <th class="border border-slate-400 p-2">Agama</th>
+              <th class="border border-slate-400 p-2">Pendidikan</th>
+              <th class="border border-slate-400 p-2">Pekerjaan</th>
+              <th class="border border-slate-400 p-2 text-center">RT/RW</th>
+              <th class="border border-slate-400 p-2">Dusun</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      dataset.forEach(item => {
+        const age = getAge(item.tanggal);
+        const dptLabel = age >= 17 ? "Wajib Pilih" : "Belum Cukup Umur";
+        htmlContent += `
+          <tr class="border-b border-slate-300">
+            <td class="border border-slate-400 p-2 font-mono">${item.nik}</td>
+            <td class="border border-slate-400 p-2 font-mono">${item.kk}</td>
+            <td class="border border-slate-400 p-2 font-semibold text-slate-950">${item.nama}</td>
+            <td class="border border-slate-400 p-2 text-center">${item.jk}</td>
+            <td class="border border-slate-400 p-2">${item.tempat || '-'}, ${item.tanggal || '-'} (${dptLabel})</td>
+            <td class="border border-slate-400 p-2">${item.agama || '-'}</td>
+            <td class="border border-slate-400 p-2">${item.pendidikan || '-'}</td>
+            <td class="border border-slate-400 p-2">${item.pekerjaan || '-'}</td>
+            <td class="border border-slate-400 p-2 text-center font-mono">${item.rt || '000'}/${item.rw || '000'}</td>
+            <td class="border border-slate-400 p-2">${item.dusun || '-'}</td>
+          </tr>
+        `;
+      });
+
+      htmlContent += `
+          </tbody>
+        </table>
+
+        <div class="mt-10 flex justify-end">
+          <div class="text-center w-72 text-xs">
+            <p>Rambatan Wetan, ${new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+            <p class="font-bold mt-1">Kuwu Desa Rambatan Wetan</p>
+            <div class="h-20"></div>
+            <p class="font-bold underline">( ___________________________ )</p>
+            <p class="text-[10px] text-slate-500 uppercase mt-0.5">NIP / Jabatan Kuwu</p>
+          </div>
+        </div>
+      `;
+
+      element.innerHTML = htmlContent;
+
+      const opt = {
+        margin:       [0.4, 0.4, 0.4, 0.4],
+        filename:     'Buku_Induk_Penduduk_Desa.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
+      };
+
+      // Jalankan proses konversi html2pdf
+      html2pdf().set(opt).from(element).save().then(() => {
+        showToast('Dokumen PDF berhasil diunduh!', 'success');
+      }).catch(err => {
+        console.error(err);
+        showToast('Terjadi kesalahan saat membuat PDF.', 'error');
+      });
+    }
+
+    // Backup JSON
+    function backupJSON() {
+      if (sessionStorage.getItem('desa_user_role') === 'Warga') {
+        showToast('Akses ditolak: Pengunjung tidak diizinkan membuat file cadangan.', 'error');
+        return;
+      }
+
+      const backupData = {
+        meta: {
+          app: "Buku Induk Penduduk Desa",
+          exported_at: new Date().toISOString()
+        },
+        penduduk: dataset,
+        mutasi: mutasiData
+      };
+
+      const dataStr = JSON.stringify(backupData, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup_buku_induk_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      showToast('Ekspor file backup JSON berhasil!', 'success');
+    }
+
+    // Restore JSON
+    function restoreJSON(event) {
+      if (sessionStorage.getItem('desa_user_role') === 'Warga') {
+        showToast('Akses ditolak: Pengunjung tidak diizinkan memulihkan data.', 'error');
+        return;
+      }
+
+      const file = event.target.files[0];
+      if (!file) return;
+
+      document.getElementById('restoreFileName').innerText = file.name;
+
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          
+          let importedP = [];
+          let importedM = [];
+
+          if (Array.isArray(parsed)) {
+            importedP = parsed;
+          } else if (parsed.penduduk) {
+            importedP = parsed.penduduk;
+            importedM = parsed.mutasi || [];
+          }
+
+          if (importedP.length === 0 && importedM.length === 0) {
+            showToast('File JSON kosong atau tidak sesuai struktur data.', 'error');
+            return;
+          }
+
+          if(confirm(`Apakah Anda yakin ingin memulihkan ${importedP.length} data penduduk & ${importedM.length} data mutasi? Ini akan menimpa data yang saat ini ada.`)) {
+            dataset = importedP;
+            mutasiData = importedM;
+            
+            saveLocalStorage();
+            
+            if (isConnected && supabaseClient) {
+              await syncLocalToSupabase();
+            } else {
+              renderTable();
+              renderDPT(); // Memuat ulang DPT hasil restore
+              renderKK();
+              renderMutasi();
+              updateDashboard();
+              showToast('Restorasi data lokal berhasil dilakukan!', 'success');
+            }
+          }
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal memproses file JSON. Format rusak.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+  </script>
+
+
+<script>
+function bindDataSearch() {
+  const input = document.getElementById('globalSearchInput');
+  const clear = document.getElementById('clearGlobalSearch');
+  const info = document.getElementById('globalSearchInfo');
+  if (!input) return;
+
+  if (input.dataset.bound !== '1') {
+    input.dataset.bound = '1';
+
+    input.addEventListener('input', () => {
+      applyGlobalSearch(input.value);
+    });
+
+    clear?.addEventListener('click', () => {
+      input.value = '';
+      applyGlobalSearch('');
+      input.focus();
+    });
+  }
+
+  // Apply the current keyword immediately when this function is called.
+  applyGlobalSearch(input.value);
+}
+
+function applyGlobalSearch(rawKeyword = '') {
+  const input = document.getElementById('globalSearchInput');
+  const clear = document.getElementById('clearGlobalSearch');
+  const info = document.getElementById('globalSearchInfo');
+
+  const keyword = String(rawKeyword || '').trim().toLowerCase();
+  if (input && input.value !== rawKeyword) input.value = rawKeyword;
+
+  clear?.classList.toggle('hidden', !keyword);
+
+  const activePage = document.querySelector('.page:not(.hidden)')?.id || 'penduduk';
+
+  // Always render the active table from the current dataset first.
+  try {
+    if (activePage === 'penduduk') renderTable(keyword);
+    else if (activePage === 'dpt') renderDPT();
+    else if (activePage === 'mutasi') renderMutasi();
+    else if (activePage === 'kk') renderKK();
+    else if (activePage === 'pendidikanData') renderPendidikanData();
+    else if (activePage === 'pekerjaanData') renderPekerjaanData();
+    else if (activePage === 'statusPekerjaanData') renderStatusPekerjaanData();
+    else if (activePage === 'umurData') renderUmurData();
+  } catch (e) {
+    console.error('Global search render error:', e);
+  }
+
+  // Penduduk is already filtered at data level by renderTable.
+  // For every other table, filter the rendered rows by ALL visible text.
+  const tableMap = {
+    penduduk: 'tablePenduduk',
+    dpt: 'tableDPT',
+    mutasi: 'tableMutasi',
+    kk: 'tableKK',
+    pendidikanData: 'tablePendidikanData',
+    pekerjaanData: 'tablePekerjaanData',
+    statusPekerjaanData: 'tableStatusPekerjaanData',
+    umurData: 'tableUmurData'
+  };
+
+  const tbodyId = tableMap[activePage];
+  const tbody = tbodyId ? document.getElementById(tbodyId) : null;
+
+  let matched = 0;
+  if (tbody) {
+    const rows = Array.from(tbody.querySelectorAll(':scope > tr'))
+      .filter(row => !row.querySelector('td[colspan]'));
+
+    rows.forEach(row => {
+      const text = row.textContent.toLowerCase();
+      const match = !keyword || text.includes(keyword);
+      row.dataset.globalMatch = match ? '1' : '0';
+      row.style.display = '';
+      if (match) matched++;
+    });
+
+    tablePageState[tbodyId] = 1;
+    applyTablePagination(tbodyId);
+  }
+
+  if (info) {
+    if (!keyword) {
+      info.classList.add('hidden');
+      info.textContent = '';
+    } else {
+      info.classList.remove('hidden');
+      info.textContent = matched > 0
+        ? `Ditemukan ${matched} data untuk "${rawKeyword}".`
+        : `Data "${rawKeyword}" tidak ditemukan.`;
+    }
+  }
+}
+document.addEventListener('DOMContentLoaded', function () {
+  bindDataSearch();
+});
+</script>
+</body>
+</html>
+
+
