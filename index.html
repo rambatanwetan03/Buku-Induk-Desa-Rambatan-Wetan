@@ -536,9 +536,14 @@ Chart.register(ChartDataLabels);
             <div class="p-4 md:p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <h3 class="font-bold text-base md:text-lg text-slate-800">Daftar Pemilih Tetap (DPT) - Usia 17+</h3>
-                <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Daftar warga negara wajib pilih yang memiliki hak suara pada Pemilihan Umum</p>
+                <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Daftar warga yang berusia 17 tahun ke atas berdasarkan tanggal lahir pada data penduduk.</p>
               </div>
-</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="dptTotalBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg px-3 py-2">0 Pemilih</span>
+                <button type="button" onclick="exportDPTPDF()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-xs md:text-sm px-4 py-2.5 rounded-lg inline-flex items-center gap-2 shadow-sm">
+                  <i class="fa-solid fa-file-pdf"></i> Download PDF DPT
+                </button>
+              </div>
 
             <!-- Overflow Table Wrapper -->
             <div class="overflow-x-auto">
@@ -3464,6 +3469,8 @@ function renderDPT() {
     }
 
     if (jumlahDPT === 0) {
+        const badgeDPT = document.getElementById('dptTotalBadge');
+        if (badgeDPT) badgeDPT.textContent = '0 Pemilih';
 
         tbody.innerHTML = `
         <tr>
@@ -3478,6 +3485,8 @@ function renderDPT() {
 
     // Render hanya sekali
     tbody.innerHTML = html;
+    const badgeDPT = document.getElementById('dptTotalBadge');
+    if (badgeDPT) badgeDPT.textContent = `${jumlahDPT.toLocaleString('id-ID')} Pemilih`;
     tablePageState["tableDPT"] = 1;
     applyTablePagination("tableDPT");
 }
@@ -4047,6 +4056,112 @@ function updateChartData() {
       }).catch(err => {
         console.error(err);
         showToast('Terjadi kesalahan saat membuat PDF.', 'error');
+      });
+    }
+
+    // Ekspor khusus Daftar Pemilih (DPT), hanya penduduk berusia 17 tahun ke atas.
+    // Menggunakan sumber dataset yang sama dengan tabel DPT agar hasil PDF konsisten.
+    function exportDPTPDF() {
+      const role = sessionStorage.getItem('desa_user_role');
+      if (role === 'Warga') {
+        showToast('Akses ditolak: akun Warga tidak dapat mengunduh data DPT lengkap.', 'error');
+        return;
+      }
+      if (typeof html2pdf !== 'function') {
+        showToast('Fitur PDF belum termuat. Periksa koneksi internet lalu coba kembali.', 'error');
+        return;
+      }
+
+      const pemilih = (Array.isArray(dataset) ? dataset : [])
+        .map(item => ({ ...item, _usiaDPT: getAge(item.tanggal) }))
+        .filter(item => Number.isInteger(item._usiaDPT) && item._usiaDPT >= 17)
+        .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id'));
+
+      if (!pemilih.length) {
+        showToast('Belum ada data penduduk berusia 17 tahun ke atas untuk diekspor.', 'error');
+        return;
+      }
+
+      const esc = value => String(value ?? '-')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const tanggalCetak = new Date().toLocaleDateString('id-ID', {
+        day: '2-digit', month: 'long', year: 'numeric'
+      });
+      const rows = pemilih.map((item, index) => `
+        <tr>
+          <td class="center">${index + 1}</td>
+          <td class="mono">${esc(item.nik)}</td>
+          <td class="mono">${esc(item.kk)}</td>
+          <td class="name">${esc(item.nama)}</td>
+          <td class="center">${item.jk === 'L' ? 'Laki-laki' : item.jk === 'P' ? 'Perempuan' : esc(item.jk)}</td>
+          <td>${esc(item.tempat)}, ${esc(item.tanggal)}</td>
+          <td class="center">${item._usiaDPT} tahun</td>
+          <td class="center">${esc(item.rt || '000')}/${esc(item.rw || '000')}</td>
+          <td>${esc(item.dusun)}</td>
+        </tr>`).join('');
+
+      const element = document.createElement('div');
+      element.style.cssText = 'width:1100px;padding:28px 32px;background:#fff;color:#111827;font-family:Arial,sans-serif;';
+      element.innerHTML = `
+        <style>
+          .dpt-title{text-align:center;border-bottom:3px double #111827;padding-bottom:12px;margin-bottom:16px}
+          .dpt-title h1{font-size:18px;font-weight:700;margin:0 0 4px;text-transform:uppercase}
+          .dpt-title h2{font-size:15px;font-weight:700;margin:0 0 4px;text-transform:uppercase}
+          .dpt-title h3{font-size:23px;font-weight:800;margin:0;text-transform:uppercase;color:#065f46}
+          .dpt-title p{font-size:10px;margin:5px 0 0;color:#475569}
+          .dpt-sub{text-align:center;margin:16px 0 18px}
+          .dpt-sub h4{font-size:16px;margin:0 0 5px;text-decoration:underline;text-transform:uppercase}
+          .dpt-sub p{font-size:10px;margin:0;color:#475569}
+          table{width:100%;border-collapse:collapse;font-size:9px}
+          th,td{border:1px solid #64748b;padding:6px 5px;vertical-align:middle}
+          th{background:#e2e8f0;font-weight:700;text-align:center}
+          tr{page-break-inside:avoid}
+          td.center{text-align:center} td.mono{font-family:monospace;white-space:nowrap} td.name{font-weight:700}
+          .dpt-foot{display:flex;justify-content:space-between;align-items:flex-start;margin-top:22px;font-size:10px}
+          .dpt-sign{text-align:center;width:250px}.dpt-sign .space{height:62px}
+        </style>
+        <div class="dpt-title">
+          <h1>Pemerintah Kabupaten Indramayu</h1>
+          <h2>Kecamatan Sindang</h2>
+          <h3>Desa Rambatan Wetan</h3>
+          <p>Daftar Pemilih berdasarkan data administrasi kependudukan desa</p>
+        </div>
+        <div class="dpt-sub">
+          <h4>Daftar Penduduk Berhak Memilih (DPT)</h4>
+          <p>Dicetak tanggal ${esc(tanggalCetak)} &nbsp; | &nbsp; Jumlah pemilih: ${pemilih.length.toLocaleString('id-ID')} orang</p>
+        </div>
+        <table>
+          <thead><tr>
+            <th style="width:28px">No.</th><th>NIK</th><th>Nomor KK</th><th>Nama Lengkap</th>
+            <th>Jenis Kelamin</th><th>Tempat, Tanggal Lahir</th><th>Usia</th><th>RT/RW</th><th>Dusun</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="dpt-foot">
+          <div><strong>Keterangan:</strong><br>Daftar ini disusun dari data penduduk yang tersedia pada aplikasi Buku Induk Desa.</div>
+          <div class="dpt-sign">
+            <p>Rambatan Wetan, ${esc(tanggalCetak)}</p>
+            <p><strong>Kuwu Desa Rambatan Wetan</strong></p>
+            <div class="space"></div>
+            <p><strong><u>( __________________________ )</u></strong></p>
+          </div>
+        </div>`;
+
+      showToast('Sedang menyusun PDF khusus DPT...', 'info');
+      const opt = {
+        margin: [8, 8, 10, 8],
+        filename: 'Daftar_Pemilih_DPT_Desa_Rambatan_Wetan.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+        pagebreak: { mode: ['css', 'legacy'] }
+      };
+      html2pdf().set(opt).from(element).save().then(() => {
+        showToast(`PDF DPT berhasil diunduh (${pemilih.length.toLocaleString('id-ID')} pemilih).`, 'success');
+      }).catch(error => {
+        console.error('Gagal membuat PDF DPT:', error);
+        showToast('Gagal membuat PDF DPT. Silakan coba kembali.', 'error');
       });
     }
 
