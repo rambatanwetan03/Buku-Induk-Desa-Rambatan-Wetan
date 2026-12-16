@@ -2414,10 +2414,14 @@ async function savePenduduk() {
         }
 
         if (!data.nama) {
-            showToast(
-                "Nama wajib diisi.",
-                "error"
-            );
+            showToast("Nama wajib diisi.", "error");
+            document.getElementById("nama")?.focus();
+            return;
+        }
+
+        if (data.tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(data.tanggal)) {
+            showToast("Tanggal lahir tidak valid. Silakan pilih ulang melalui kalender.", "error");
+            document.getElementById("tanggal")?._flatpickr?.open();
             return;
         }
 
@@ -2479,35 +2483,10 @@ async function savePenduduk() {
                 delete cloudData.statusPekerjaan;
             }
 
-            // CEK NIK LANGSUNG KE DATABASE.
-            // Ini melindungi dari cache lokal yang belum memuat data terbaru
-            // atau operator lain yang sedang memakai aplikasi.
-            const { data: nikCloudDuplicate, error: nikCheckError } =
-                await supabaseClient
-                    .from("penduduk")
-                    .select("id,nama")
-                    .eq("nik", data.nik)
-                    .neq("id", data.id)
-                    .limit(1)
-                    .maybeSingle();
-
-            if (nikCheckError) {
-                throw new Error(
-                    "Gagal memeriksa NIK ke database: " +
-                    (nikCheckError.message || "Kesalahan tidak diketahui")
-                );
-            }
-
-            if (nikCloudDuplicate) {
-                showToast(
-                    "NIK " + data.nik + " sudah terdaftar atas nama " +
-                    (nikCloudDuplicate.nama || "penduduk lain") +
-                    ". Data ditolak.",
-                    "error"
-                );
-                return;
-            }
-
+            // Simpan langsung dengan satu permintaan Supabase.
+            // Keunikan NIK tetap dijaga oleh unique constraint/index di database
+            // (error PostgreSQL 23505 ditangani di bawah), sehingga tidak perlu
+            // melakukan SELECT terpisah yang menambah waktu tunggu setiap simpan.
             const { error } =
                 await supabaseClient
                     .from("penduduk")
@@ -4309,24 +4288,28 @@ function updateChartData() {
 function bindDataSearch() {
   const input = document.getElementById('globalSearchInput');
   const clear = document.getElementById('clearGlobalSearch');
-  const info = document.getElementById('globalSearchInfo');
   if (!input) return;
 
   if (input.dataset.bound !== '1') {
     input.dataset.bound = '1';
-
+    let searchTimer = null;
     input.addEventListener('input', () => {
-      applyGlobalSearch(input.value);
+      // Debounce ringan agar input tetap responsif pada data penduduk besar.
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => applyGlobalSearch(input.value), 90);
     });
-
     clear?.addEventListener('click', () => {
       input.value = '';
       applyGlobalSearch('');
       input.focus();
     });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        input.value = '';
+        applyGlobalSearch('');
+      }
+    });
   }
-
-  // Apply the current keyword immediately when this function is called.
   applyGlobalSearch(input.value);
 }
 
@@ -4334,15 +4317,27 @@ function applyGlobalSearch(rawKeyword = '') {
   const input = document.getElementById('globalSearchInput');
   const clear = document.getElementById('clearGlobalSearch');
   const info = document.getElementById('globalSearchInfo');
-
-  const keyword = String(rawKeyword || '').trim().toLowerCase();
+  const keyword = String(rawKeyword ?? '').trim().toLocaleLowerCase('id-ID');
   if (input && input.value !== rawKeyword) input.value = rawKeyword;
-
   clear?.classList.toggle('hidden', !keyword);
 
-  const activePage = document.querySelector('.page:not(.hidden)')?.id || 'penduduk';
+  const activePage = document.querySelector('.page:not(.hidden)')?.id || 'dashboard';
+  const tableMap = {
+    penduduk: 'tablePenduduk', dpt: 'tableDPT', mutasi: 'tableMutasi', kk: 'tableKK',
+    pendidikanData: 'tablePendidikanData', pekerjaanData: 'tablePekerjaanData',
+    statusPekerjaanData: 'tableStatusPekerjaanData', umurData: 'tableUmurData'
+  };
+  const tbodyId = tableMap[activePage];
+  const tbody = tbodyId ? document.getElementById(tbodyId) : null;
 
-  // Always render the active table from the current dataset first.
+  if (!tbody) {
+    if (info) { info.classList.add('hidden'); info.textContent = ''; }
+    return;
+  }
+
+  // Render ulang sumber data penuh saat kata kunci kosong atau saat berpindah menu.
+  // renderTable menerima kata kunci secara langsung; menu lain dirender penuh lalu
+  // disaring di tingkat baris agar semua kolom yang ditampilkan ikut dicari.
   try {
     if (activePage === 'penduduk') renderTable(keyword);
     else if (activePage === 'dpt') renderDPT();
@@ -4352,58 +4347,43 @@ function applyGlobalSearch(rawKeyword = '') {
     else if (activePage === 'pekerjaanData') renderPekerjaanData();
     else if (activePage === 'statusPekerjaanData') renderStatusPekerjaanData();
     else if (activePage === 'umurData') renderUmurData();
-  } catch (e) {
-    console.error('Global search render error:', e);
+  } catch (error) {
+    console.error('Global search render error:', error);
+    if (info) { info.classList.remove('hidden'); info.textContent = 'Pencarian gagal ditampilkan. Silakan muat ulang menu.'; }
+    return;
   }
 
-  // Penduduk is already filtered at data level by renderTable.
-  // For every other table, filter the rendered rows by ALL visible text.
-  const tableMap = {
-    penduduk: 'tablePenduduk',
-    dpt: 'tableDPT',
-    mutasi: 'tableMutasi',
-    kk: 'tableKK',
-    pendidikanData: 'tablePendidikanData',
-    pekerjaanData: 'tablePekerjaanData',
-    statusPekerjaanData: 'tableStatusPekerjaanData',
-    umurData: 'tableUmurData'
-  };
-
-  const tbodyId = tableMap[activePage];
-  const tbody = tbodyId ? document.getElementById(tbodyId) : null;
-
+  const rows = Array.from(tbody.querySelectorAll(':scope > tr'))
+    .filter(row => !row.querySelector('td[colspan]') && row.dataset.emptyRow !== '1');
   let matched = 0;
-  if (tbody) {
-    const rows = Array.from(tbody.querySelectorAll(':scope > tr'))
-      .filter(row => !row.querySelector('td[colspan]'));
+  rows.forEach(row => {
+    const rowText = (row.textContent || '').toLocaleLowerCase('id-ID');
+    const match = !keyword || rowText.includes(keyword);
+    row.dataset.globalMatch = match ? '1' : '0';
+    if (match) matched++;
+  });
 
-    rows.forEach(row => {
-      const text = row.textContent.toLowerCase();
-      const match = !keyword || text.includes(keyword);
-      row.dataset.globalMatch = match ? '1' : '0';
-      row.style.display = '';
-      if (match) matched++;
-    });
-
-    tablePageState[tbodyId] = 1;
+  // Saat tidak ada hasil, tampilkan pesan yang jelas. Render ulang berikutnya
+  // (misalnya menghapus kata kunci) akan membangun baris data kembali.
+  if (keyword && matched === 0) {
+    tbody.innerHTML = `<tr data-empty-row="1"><td colspan="20" class="p-8 text-center text-slate-400">Tidak ditemukan data yang cocok dengan "${String(rawKeyword).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}".</td></tr>`;
+  } else {
+    if (tbodyId) tablePageState[tbodyId] = 1;
     applyTablePagination(tbodyId);
   }
 
   if (info) {
-    if (!keyword) {
-      info.classList.add('hidden');
-      info.textContent = '';
-    } else {
+    if (!keyword) { info.classList.add('hidden'); info.textContent = ''; }
+    else {
       info.classList.remove('hidden');
-      info.textContent = matched > 0
-        ? `Ditemukan ${matched} data untuk "${rawKeyword}".`
+      info.textContent = matched
+        ? `Ditemukan ${matched.toLocaleString('id-ID')} data untuk "${rawKeyword}".`
         : `Data "${rawKeyword}" tidak ditemukan.`;
     }
   }
 }
-document.addEventListener('DOMContentLoaded', function () {
-  bindDataSearch();
-});
+
+document.addEventListener('DOMContentLoaded', function () { bindDataSearch(); });
 </script>
 </body>
 </html>
