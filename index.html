@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Buku Induk Penduduk Desa</title>
+  <title>Buku Induk Penduduk Desa Rambatan Wetan</title>
 
   <!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com"></script>
@@ -133,6 +133,27 @@ Chart.register(ChartDataLabels);
       .table-pagination { justify-content:center; }
       .table-pagination .page-info { width:100%; text-align:center; }
     }
+
+    /* Kalender tanggal lahir harus tampil di atas modal dan mudah digunakan. */
+    .flatpickr-calendar { z-index: 10000 !important; font-family: inherit; }
+    .flatpickr-confirm-wrap {
+      display: flex;
+      justify-content: flex-end;
+      padding: 8px 10px;
+      border-top: 1px solid #e2e8f0;
+      background: #fff;
+    }
+    .flatpickr-confirm-btn {
+      border: 0;
+      border-radius: 7px;
+      background: #059669;
+      color: #fff;
+      padding: 7px 18px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .flatpickr-confirm-btn:hover { background: #047857; }
   </style>
 </head>
 
@@ -804,20 +825,20 @@ Chart.register(ChartDataLabels);
         <input type="hidden" id="editId">
         
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+          <!-- Nama Lengkap ditampilkan paling awal -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Lengkap *</label>
+            <input id="nama" type="text" placeholder="Sesuai KTP" autocomplete="name" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+          </div>
           <!-- NIK -->
           <div>
             <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Induk Kependudukan (NIK) *</label>
-            <input id="nik" type="text" maxlength="16" placeholder="16 Digit NIK" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+            <input id="nik" type="text" maxlength="16" inputmode="numeric" placeholder="16 Digit NIK" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
           </div>
           <!-- KK -->
           <div>
             <label class="block text-xs font-semibold text-slate-500 mb-1">Nomor Kartu Keluarga (KK) *</label>
-            <input id="kkInput" type="text" maxlength="16" placeholder="16 Digit Nomor KK" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
-          </div>
-          <!-- Nama -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Lengkap *</label>
-            <input id="nama" type="text" placeholder="Sesuai KTP" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
+            <input id="kkInput" type="text" maxlength="16" inputmode="numeric" placeholder="16 Digit Nomor KK" class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm">
           </div>
         </div>
 
@@ -1527,11 +1548,35 @@ function getSavedPage() {
     // Login
     checkLoginSession();
 
-    // Date Picker
+    // Date Picker: bulan/tahun dapat dipilih langsung, lalu dikonfirmasi dengan tombol OK.
     flatpickr("#tanggal", {
-        dateFormat: "Y-m-d",
-        allowInput: true,
-        locale: "id"
+        dateFormat: "Y-m-d",       // Nilai database tetap ISO: YYYY-MM-DD.
+        altInput: true,
+        altFormat: "d-m-Y",        // Tampilan Indonesia: DD-MM-YYYY.
+        allowInput: false,
+        disableMobile: true,        // Gunakan kalender Flatpickr secara konsisten.
+        monthSelectorType: "dropdown",
+        clickOpens: true,
+        locale: "id",
+        altInputClass: "w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-desa-500 focus:outline-none text-xs md:text-sm",
+        onReady: function(selectedDates, dateStr, instance) {
+            // Tambahkan tombol OK di bagian bawah kalender.
+            if (!instance.calendarContainer.querySelector(".flatpickr-confirm-wrap")) {
+                const footer = document.createElement("div");
+                footer.className = "flatpickr-confirm-wrap";
+                const okButton = document.createElement("button");
+                okButton.type = "button";
+                okButton.className = "flatpickr-confirm-btn";
+                okButton.textContent = "OK";
+                okButton.addEventListener("click", function(event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    instance.close();
+                });
+                footer.appendChild(okButton);
+                instance.calendarContainer.appendChild(footer);
+            }
+        }
     });
 
     try {
@@ -2236,7 +2281,12 @@ async function syncLocalToSupabase() {
       document.getElementById('nama').value = '';
       document.getElementById('jk').value = 'L';
       document.getElementById('tempat').value = '';
-      document.getElementById('tanggal').value = '';
+      const tanggalInput = document.getElementById('tanggal');
+      if (tanggalInput._flatpickr) {
+        tanggalInput._flatpickr.clear();
+      } else {
+        tanggalInput.value = '';
+      }
       document.getElementById('agama').value = 'Islam';
       document.getElementById('pendidikan').value = '';
       document.getElementById('pekerjaan').value = '';
@@ -2636,7 +2686,15 @@ function editPenduduk(id) {
     $("jk").value = data.jk ?? "L";
 
     $("tempat").value = data.tempat ?? "";
-    $("tanggal").value = data.tanggal ?? "";
+    if ($("tanggal")._flatpickr) {
+        if (data.tanggal) {
+            $("tanggal")._flatpickr.setDate(data.tanggal, false, "Y-m-d");
+        } else {
+            $("tanggal")._flatpickr.clear();
+        }
+    } else {
+        $("tanggal").value = data.tanggal ?? "";
+    }
 
     $("agama").value = data.agama ?? "Islam";
     $("pendidikan").value = data.pendidikan ?? "";
