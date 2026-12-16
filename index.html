@@ -3786,13 +3786,12 @@ function refreshChartsFast() {
         chart.data.datasets[0].data = values;
         if (colors) chart.data.datasets[0].backgroundColor = colors;
         if (chart.config && chart.config.type === "bar" && chart.canvas && chart.canvas.parentElement) {
+            // Atur tinggi elemen canvas saja. Jangan menulis kembali ke chart.options:
+            // Chart.js menyediakan chart.options sebagai resolver Proxy. Menyalin
+            // chart.options.scales ke dirinya sendiri dapat memicu:
+            // "Recursion detected: _scriptable->_scriptable".
             const dynamicHeight = Math.max(240, Math.min(520, 76 + labels.length * 34));
             chart.canvas.parentElement.style.height = dynamicHeight + "px";
-            chart.options = chart.options || {};
-            chart.options.scales = chart.options.scales || {};
-            chart.options.scales.y = chart.options.scales.y || {};
-            chart.options.scales.y.ticks = chart.options.scales.y.ticks || {};
-            chart.options.scales.y.ticks.autoSkip = false;
         }
         chart.update("none");
     };
