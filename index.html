@@ -489,29 +489,17 @@ Chart.register(ChartDataLabels);
 
         <!-- DATA PENDUDUK PAGE -->
         
-    <!-- PENCARIAN GLOBAL -->
-    <div id="globalSearchBar" class="sticky top-0 z-30 px-4 md:px-8 pt-4 md:pt-6 bg-slate-100">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 md:p-4">
-        <div class="relative">
-          <input type="text" id="globalSearchInput"
-            placeholder="Cari NIK, KK, nama, dusun, pekerjaan, RT/RW..."
-            autocomplete="off"
-            class="w-full border border-slate-300 rounded-lg py-2.5 pl-10 pr-10 text-xs md:text-sm focus:ring-2 focus:ring-desa-500 focus:outline-none">
-          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs md:text-sm"></i>
-          <button type="button" id="clearGlobalSearch"
-            class="hidden absolute right-3 top-2.5 text-slate-400 hover:text-slate-700">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-        <div id="globalSearchInfo" class="hidden mt-2 text-[11px] text-slate-500"></div>
-      </div>
-    </div>
 <section id="penduduk" class="page hidden p-4 md:p-8 space-y-6">
           <div class="bg-white rounded-xl border border-slate-100 shadow-sm">
             <div class="p-4 md:p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div>
+              <div class="w-full">
                 <h3 class="font-bold text-base md:text-lg text-slate-800">Daftar Induk Penduduk</h3>
                 <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Kelola data primer seluruh warga desa</p>
+                <div class="relative mt-3 w-full md:max-w-md">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                  <input id="searchPenduduk" type="search" oninput="handleTableSearch('tablePenduduk', this.value)" placeholder="Cari nama, NIK, KK, alamat, RT/RW, dusun, dan lainnya..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs md:text-sm focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                  <button type="button" onclick="clearTableSearch('searchPenduduk','tablePenduduk')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600" title="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
+                </div>
               </div>
 </div>
 
@@ -553,6 +541,11 @@ Chart.register(ChartDataLabels);
                 <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Daftar warga yang berusia 17 tahun ke atas berdasarkan tanggal lahir pada data penduduk.</p>
               </div>
               <div class="dpt-header-actions flex flex-wrap items-center gap-2">
+                <div class="relative w-full md:w-72">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                  <input id="searchDPT" type="search" oninput="handleTableSearch('tableDPT', this.value)" placeholder="Cari nama, NIK, KK, RT/RW, dusun..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-9 text-xs focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                  <button type="button" onclick="clearTableSearch('searchDPT','tableDPT')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600" title="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
+                </div>
                 <span id="dptTotalBadge" class="text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg px-3 py-2">0 Pemilih</span>
                 <button type="button" onclick="exportDPTPDF()" class="dpt-download-btn bg-red-600 hover:bg-red-700 text-white font-semibold text-xs md:text-sm px-4 py-2.5 rounded-lg inline-flex items-center gap-2 shadow-sm">
                   <i class="fa-solid fa-file-pdf"></i> Download PDF DPT
@@ -591,6 +584,11 @@ Chart.register(ChartDataLabels);
             <div class="p-4 md:p-5 border-b border-slate-100">
               <h3 class="font-bold text-base md:text-lg text-slate-800">Data Rekap Kartu Keluarga</h3>
               <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Nomor KK yang sama otomatis dikelompokkan menjadi satu keluarga; jumlah anggota dihitung dari seluruh penduduk dengan nomor KK tersebut.</p>
+              <div class="relative mt-3 w-full md:max-w-md">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                <input id="searchKK" type="search" oninput="handleTableSearch('tableKK', this.value)" placeholder="Cari nomor KK, kepala keluarga, atau dusun..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs md:text-sm focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                <button type="button" onclick="clearTableSearch('searchKK','tableKK')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600" title="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs md:text-sm text-left border-collapse">
@@ -620,6 +618,11 @@ Chart.register(ChartDataLabels);
               <div>
                 <h3 class="font-bold text-base md:text-lg text-slate-800">Catatan Mutasi Penduduk</h3>
                 <p class="text-[11px] md:text-xs text-slate-500 mt-0.5">Data perpindahan penduduk (Lahir, Meninggal, Pindah, Datang)</p>
+              </div>
+              <div class="relative w-full md:max-w-sm">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                <input id="searchMutasi" type="search" oninput="handleTableSearch('tableMutasi', this.value)" placeholder="Cari nama, jenis mutasi, tanggal, keterangan..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                <button type="button" onclick="clearTableSearch('searchMutasi','tableMutasi')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600" title="Hapus pencarian"><i class="fa-solid fa-xmark"></i></button>
               </div>
               <button id="btnCatatMutasiManual" onclick="openDirectMutasiModal()" class="bg-purple-600 hover:bg-purple-700 text-white font-medium text-[10px] md:text-xs px-2.5 py-2 rounded-lg flex items-center gap-1 flex-shrink-0">
                 <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Catat Mutasi Manual</span><span class="sm:hidden">Catat</span>
@@ -653,6 +656,11 @@ Chart.register(ChartDataLabels);
               <div>
                 <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-graduation-cap text-blue-500 mr-2"></i>Data Pendidikan</h3>
                 <p class="text-xs text-slate-500 mt-1">Rekap pendidikan berdasarkan data penduduk. Klik Edit untuk mengisi atau memperbaiki pendidikan.</p>
+                <div class="relative mt-3 w-full md:max-w-md">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                  <input id="searchPendidikanData" type="search" oninput="handleTableSearch('tablePendidikanData', this.value)" placeholder="Cari nama, NIK, atau pendidikan..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                  <button type="button" onclick="clearTableSearch('searchPendidikanData','tablePendidikanData')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+                </div>
               </div>
 </div>
             <div class="overflow-x-auto">
@@ -671,6 +679,11 @@ Chart.register(ChartDataLabels);
               <div>
                 <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-briefcase text-orange-500 mr-2"></i>Data Pekerjaan</h3>
                 <p class="text-xs text-slate-500 mt-1">Data pekerjaan dan jumlah penduduk sesuai chart Pekerjaan.</p>
+                <div class="relative mt-3 w-full md:max-w-md">
+                  <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                  <input id="searchPekerjaanData" type="search" oninput="handleTableSearch('tablePekerjaanData', this.value)" placeholder="Cari nama, NIK, pekerjaan, status..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                  <button type="button" onclick="clearTableSearch('searchPekerjaanData','tablePekerjaanData')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+                </div>
               </div>
 </div>
             <div class="overflow-x-auto">
@@ -688,6 +701,11 @@ Chart.register(ChartDataLabels);
             <div class="p-4 md:p-5 border-b border-slate-100">
               <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-user-tie text-purple-500 mr-2"></i>Data Status Pekerjaan</h3>
               <p class="text-xs text-slate-500 mt-1">Status pekerjaan diisi pada form Penduduk dan direkap otomatis di sini.</p>
+              <div class="relative mt-3 w-full md:max-w-md">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                <input id="searchStatusPekerjaanData" type="search" oninput="handleTableSearch('tableStatusPekerjaanData', this.value)" placeholder="Cari kategori status pekerjaan..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                <button type="button" onclick="clearTableSearch('searchStatusPekerjaanData','tableStatusPekerjaanData')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+              </div>
               <div class="mt-3 p-3 bg-amber-50 border border-amber-100 rounded-lg text-xs text-amber-800">
                 <strong>Catatan Supabase:</strong> jalankan <code>alter table penduduk add column if not exists "statusPekerjaan" text;</code> satu kali agar status tersimpan di database.
               </div>
@@ -707,6 +725,11 @@ Chart.register(ChartDataLabels);
             <div class="p-4 md:p-5 border-b border-slate-100">
               <h3 class="font-bold text-base md:text-lg text-slate-800"><i class="fa-solid fa-people-group text-emerald-500 mr-2"></i>Kelompok Umur</h3>
               <p class="text-xs text-slate-500 mt-1">Kelompok umur dihitung otomatis dari Tanggal Lahir, sama dengan chart Kelompok Umur.</p>
+              <div class="relative mt-3 w-full md:max-w-md">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-xs"></i>
+                <input id="searchUmurData" type="search" oninput="handleTableSearch('tableUmurData', this.value)" placeholder="Cari kelompok umur..." class="w-full border border-slate-300 rounded-lg py-2.5 pl-9 pr-10 text-xs focus:ring-2 focus:ring-desa-500 focus:outline-none">
+                <button type="button" onclick="clearTableSearch('searchUmurData','tableUmurData')" class="absolute right-3 top-2.5 text-slate-400 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+              </div>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs md:text-sm text-left">
@@ -1941,16 +1964,39 @@ async function saveSupabaseSettings() {
     // Helper singkat DOM
     function $(id) { return document.getElementById(id); }
 
+    // Pencarian per tabel: mencocokkan seluruh isi kolom pada menu yang sedang dibuka.
+    const tableSearchState = Object.create(null);
+
+    function handleTableSearch(tbodyId, value) {
+      tableSearchState[tbodyId] = String(value || '').trim().toLocaleLowerCase('id-ID');
+      tablePageState[tbodyId] = 1;
+      applyTablePagination(tbodyId);
+    }
+
+    function clearTableSearch(inputId, tbodyId) {
+      const input = document.getElementById(inputId);
+      if (input) input.value = '';
+      handleTableSearch(tbodyId, '');
+    }
+
     function applyTablePagination(tbodyId, pageSize = TABLE_PAGE_SIZE) {
       const tbody = document.getElementById(tbodyId);
       if (!tbody) return;
 
       const rows = Array.from(tbody.querySelectorAll(':scope > tr'));
-      const realRows = rows.filter(row =>
+      const keyword = tableSearchState[tbodyId] || '';
+      const searchableRows = rows.filter(row =>
         !row.querySelector('[data-empty-row="1"]') &&
-        !row.querySelector('td[colspan]') &&
-        row.dataset.globalMatch !== "0"
+        !row.querySelector('td[colspan]')
       );
+      searchableRows.forEach(row => {
+        const rowText = String(row.innerText || row.textContent || '').toLocaleLowerCase('id-ID');
+        const isFilteredOut = Boolean(keyword && !rowText.includes(keyword));
+        row.dataset.searchHidden = isFilteredOut ? '1' : '0';
+        if (isFilteredOut) row.style.display = 'none';
+        else row.style.display = '';
+      });
+      const realRows = searchableRows.filter(row => row.dataset.searchHidden !== '1');
       const table = tbody.closest('table');
       if (!table) return;
       const wrapper = table.parentElement;
@@ -1964,9 +2010,17 @@ async function saveSupabaseSettings() {
       }
 
       if (realRows.length === 0) {
-        rows.forEach(row => row.style.display = '');
-        pager.innerHTML = '';
-        pager.classList.add('hidden');
+        rows.forEach(row => {
+          row.style.display = '';
+          if (row.querySelector('td[colspan]')) row.style.display = keyword ? 'none' : '';
+        });
+        if (keyword) {
+          pager.innerHTML = `<div class="page-info text-amber-700">Tidak ditemukan data yang cocok dengan pencarian “${keyword.replace(/[&<>"']/g, '')}”.</div>`;
+          pager.classList.remove('hidden');
+        } else {
+          pager.innerHTML = '';
+          pager.classList.add('hidden');
+        }
         return;
       }
 
@@ -2048,7 +2102,7 @@ async function saveSupabaseSettings() {
         localStorage.setItem(APP_PAGE_KEY, id);
       }
       // Render halaman yang sedang dibuka saja; halaman lain dirender saat dipilih.
-      if (id === "penduduk") renderTable(document.getElementById("globalSearchInput")?.value || "");
+      if (id === "penduduk") renderTable();
       else if (id === "dpt") renderDPT();
       else if (id === "kk") renderKK();
       else if (id === "mutasi") renderMutasi();
@@ -2070,9 +2124,6 @@ async function saveSupabaseSettings() {
         activeBtn.classList.remove('text-slate-300');
       }
 
-      setTimeout(() => {
-        if (typeof bindDataSearch === 'function') bindDataSearch();
-      }, 20);
     }
 
     // Load Data (Local/Cloud)
@@ -2153,7 +2204,7 @@ if (newMutasi !== oldMutasi) {
 
       if (refreshUI) {
         const activePage = document.querySelector(".page:not(.hidden)")?.id || "dashboard";
-        if (activePage === "penduduk") renderTable(document.getElementById("globalSearchInput")?.value || "");
+        if (activePage === "penduduk") renderTable();
         else if (activePage === "dpt") renderDPT();
         else if (activePage === "kk") renderKK();
         else if (activePage === "mutasi") renderMutasi();
@@ -2601,8 +2652,7 @@ async function savePenduduk() {
 
         const activePage = document.querySelector(".page:not(.hidden)")?.id;
         if (activePage === "penduduk") {
-            const searchValue = document.getElementById("globalSearchInput")?.value || "";
-            renderTable(searchValue);
+            renderTable();
         } else if (activePage === "dpt") {
             renderDPT();
         } else if (activePage === "kk") {
@@ -3318,28 +3368,24 @@ async function deleteMutasi(id) {
 
 // RENDER TABEL PENDUDUK (OPTIMIZED)
 // =========================
-function renderTable(searchKeyword = '') {
+function renderTable(filterKK = '') {
   const tbody = document.getElementById('tablePenduduk');
   if (!tbody) return;
 
-  const keyword = String(searchKeyword || '').trim().toLowerCase();
+  // Tabel menampilkan seluruh data secara default. Filter nomor KK hanya
+  // digunakan oleh tombol "Kelola anggota KK", bukan kolom pencarian.
+  const kkFilter = String(filterKK || '').trim();
   const isWarga = sessionStorage.getItem('desa_user_role') === 'Warga';
 
-  const rows = (Array.isArray(dataset) ? dataset : []).filter(item => {
-    if (!keyword) return true;
-    return [
-      item.nik, item.kk, item.nama, item.jk, item.tempat, item.tanggal,
-      item.agama, item.pendidikan, item.pekerjaan, item.statusPekerjaan,
-      item.statusKawin, item.statusKeluarga, item.rt, item.rw,
-      item.dusun, item.nohp, item.alamat, item.id, item.created_at
-    ].some(v => String(v ?? '').toLowerCase().includes(keyword));
-  });
+  const rows = (Array.isArray(dataset) ? dataset : []).filter(item =>
+    !kkFilter || String(item.kk || '').trim() === kkFilter
+  );
 
   if (!rows.length) {
     tbody.innerHTML = `
       <tr>
         <td colspan="12" class="p-8 text-center text-slate-400">
-          ${keyword ? `Data "${keyword}" tidak ditemukan.` : 'Belum ada data penduduk terdaftar.'}
+          ${kkFilter ? `Tidak ada anggota untuk nomor KK ${kkFilter}.` : 'Belum ada data penduduk terdaftar.'}
         </td>
       </tr>`;
     return;
@@ -3381,6 +3427,8 @@ function renderTable(searchKeyword = '') {
     </tr>`;
   }
   tbody.innerHTML = html;
+  tablePageState["tablePenduduk"] = 1;
+  applyTablePagination("tablePenduduk");
 }
 
 
@@ -3609,8 +3657,7 @@ function renderKK() {
 function kelolaKK(noKK) {
     if (sessionStorage.getItem("desa_user_role") === "Warga") { showToast("Silakan masuk sebagai Admin/Operator untuk mengubah data.", "error"); return; }
     showPage("penduduk");
-    const search = document.getElementById("globalSearchInput");
-    if (search) { search.value = noKK; search.dispatchEvent(new Event("input", { bubbles: true })); }
+    renderTable(noKK);
     showToast("Anggota KK ditampilkan. Gunakan tombol Edit/Hapus pada tabel Penduduk.", "success");
 }
 
@@ -4283,107 +4330,6 @@ function updateChartData() {
   </script>
 
 
-<script>
-function bindDataSearch() {
-  const input = document.getElementById('globalSearchInput');
-  const clear = document.getElementById('clearGlobalSearch');
-  if (!input) return;
-
-  if (input.dataset.bound !== '1') {
-    input.dataset.bound = '1';
-    let searchTimer = null;
-    input.addEventListener('input', () => {
-      // Debounce ringan agar input tetap responsif pada data penduduk besar.
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => applyGlobalSearch(input.value), 90);
-    });
-    clear?.addEventListener('click', () => {
-      input.value = '';
-      applyGlobalSearch('');
-      input.focus();
-    });
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
-        input.value = '';
-        applyGlobalSearch('');
-      }
-    });
-  }
-  applyGlobalSearch(input.value);
-}
-
-function applyGlobalSearch(rawKeyword = '') {
-  const input = document.getElementById('globalSearchInput');
-  const clear = document.getElementById('clearGlobalSearch');
-  const info = document.getElementById('globalSearchInfo');
-  const keyword = String(rawKeyword ?? '').trim().toLocaleLowerCase('id-ID');
-  if (input && input.value !== rawKeyword) input.value = rawKeyword;
-  clear?.classList.toggle('hidden', !keyword);
-
-  const activePage = document.querySelector('.page:not(.hidden)')?.id || 'dashboard';
-  const tableMap = {
-    penduduk: 'tablePenduduk', dpt: 'tableDPT', mutasi: 'tableMutasi', kk: 'tableKK',
-    pendidikanData: 'tablePendidikanData', pekerjaanData: 'tablePekerjaanData',
-    statusPekerjaanData: 'tableStatusPekerjaanData', umurData: 'tableUmurData'
-  };
-  const tbodyId = tableMap[activePage];
-  const tbody = tbodyId ? document.getElementById(tbodyId) : null;
-
-  if (!tbody) {
-    if (info) { info.classList.add('hidden'); info.textContent = ''; }
-    return;
-  }
-
-  // Render ulang sumber data penuh saat kata kunci kosong atau saat berpindah menu.
-  // renderTable menerima kata kunci secara langsung; menu lain dirender penuh lalu
-  // disaring di tingkat baris agar semua kolom yang ditampilkan ikut dicari.
-  try {
-    if (activePage === 'penduduk') renderTable(keyword);
-    else if (activePage === 'dpt') renderDPT();
-    else if (activePage === 'mutasi') renderMutasi();
-    else if (activePage === 'kk') renderKK();
-    else if (activePage === 'pendidikanData') renderPendidikanData();
-    else if (activePage === 'pekerjaanData') renderPekerjaanData();
-    else if (activePage === 'statusPekerjaanData') renderStatusPekerjaanData();
-    else if (activePage === 'umurData') renderUmurData();
-  } catch (error) {
-    console.error('Global search render error:', error);
-    if (info) { info.classList.remove('hidden'); info.textContent = 'Pencarian gagal ditampilkan. Silakan muat ulang menu.'; }
-    return;
-  }
-
-  const rows = Array.from(tbody.querySelectorAll(':scope > tr'))
-    .filter(row => !row.querySelector('td[colspan]') && row.dataset.emptyRow !== '1');
-  let matched = 0;
-  rows.forEach(row => {
-    const rowText = (row.textContent || '').toLocaleLowerCase('id-ID');
-    const match = !keyword || rowText.includes(keyword);
-    row.dataset.globalMatch = match ? '1' : '0';
-    if (match) matched++;
-  });
-
-  // Saat tidak ada hasil, tampilkan pesan yang jelas. Render ulang berikutnya
-  // (misalnya menghapus kata kunci) akan membangun baris data kembali.
-  if (keyword && matched === 0) {
-    tbody.innerHTML = `<tr data-empty-row="1"><td colspan="20" class="p-8 text-center text-slate-400">Tidak ditemukan data yang cocok dengan "${String(rawKeyword).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}".</td></tr>`;
-  } else {
-    if (tbodyId) tablePageState[tbodyId] = 1;
-    applyTablePagination(tbodyId);
-  }
-
-  if (info) {
-    if (!keyword) { info.classList.add('hidden'); info.textContent = ''; }
-    else {
-      info.classList.remove('hidden');
-      info.textContent = matched
-        ? `Ditemukan ${matched.toLocaleString('id-ID')} data untuk "${rawKeyword}".`
-        : `Data "${rawKeyword}" tidak ditemukan.`;
-    }
-  }
-}
-
-document.addEventListener('DOMContentLoaded', function () { bindDataSearch(); });
-</script>
 </body>
 </html>
 
