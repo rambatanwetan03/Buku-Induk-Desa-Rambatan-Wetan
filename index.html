@@ -1189,379 +1189,92 @@ let chartPekerjaan = null;
       return age >= 0 ? age : null;
     }
 
- function initChart(){
-  // Tema grafik seragam: bersih, kontras, dan nyaman dibaca di layar HP maupun komputer.
-  Chart.defaults.font.family = "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
-  Chart.defaults.font.size = 11;
-  Chart.defaults.color = "#64748b";
-  Chart.defaults.animation.duration = 450;
-  Chart.defaults.plugins.legend.labels.usePointStyle = true;
-  Chart.defaults.plugins.legend.labels.pointStyle = "circle";
-  Chart.defaults.plugins.legend.labels.padding = 16;
-  Chart.defaults.plugins.legend.labels.boxWidth = 8;
-  Chart.defaults.plugins.legend.labels.boxHeight = 8;
-  Chart.defaults.plugins.legend.position = "bottom";
-  Chart.defaults.plugins.tooltip.backgroundColor = "#0f172a";
-  Chart.defaults.plugins.tooltip.titleColor = "#ffffff";
-  Chart.defaults.plugins.tooltip.bodyColor = "#e2e8f0";
-  Chart.defaults.plugins.tooltip.padding = 12;
-  Chart.defaults.plugins.tooltip.cornerRadius = 10;
-  Chart.defaults.plugins.tooltip.displayColors = true;
-  Chart.defaults.plugins.datalabels.display = false;
-  Chart.defaults.elements.arc.borderWidth = 3;
-  Chart.defaults.elements.arc.borderColor = "#ffffff";
-  Chart.defaults.elements.arc.hoverOffset = 7;
-  Chart.defaults.elements.bar.borderRadius = 7;
-  Chart.defaults.elements.bar.borderSkipped = false;
-  Chart.defaults.indexAxis = "y";
-  Chart.defaults.responsive = true;
-  Chart.defaults.maintainAspectRatio = false;
-  Chart.defaults.layout = { padding: { top: 8, right: 10, bottom: 2, left: 4 } };
-  Chart.defaults.scales = Chart.defaults.scales || {};
-  Chart.defaults.scale.grid.color = "rgba(148,163,184,0.18)";
-  Chart.defaults.scale.grid.drawBorder = false;
-  Chart.defaults.scale.ticks.padding = 7;
-  Chart.defaults.plugins.legend.labels.color = "#475569";
 
-  const jkCanvas = document.getElementById("chartJK");
-const agamaCanvas = document.getElementById("chartAgama");
-const dptCanvas = document.getElementById("chartDPT");
-const dusunCanvas = document.getElementById("chartDusun");
-
-const pendidikanCanvas = document.getElementById("chartPendidikan");
-const umurCanvas = document.getElementById("chartUmur");
-const statusCanvas = document.getElementById("chartStatus");
-const pekerjaanCanvas = document.getElementById("chartPekerjaan");
-
-if (
-    !jkCanvas ||
-    !agamaCanvas ||
-    !dptCanvas ||
-    !dusunCanvas ||
-    !pendidikanCanvas ||
-    !umurCanvas ||
-    !statusCanvas ||
-    !pekerjaanCanvas
-) {
-    console.error("Canvas chart belum ditemukan.");
-    return;
-}
-
-    if(chartJK){
-        chartJK.destroy();
-        chartJK = null;
+function initChart() {
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js belum berhasil dimuat.");
+        return;
     }
 
-    if(chartAgama){
-        chartAgama.destroy();
-        chartAgama = null;
-    }
+    Chart.defaults.font.family = "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = "#64748b";
+    Chart.defaults.responsive = true;
+    Chart.defaults.maintainAspectRatio = false;
+    Chart.defaults.plugins.legend.position = "bottom";
+    Chart.defaults.plugins.legend.labels.usePointStyle = true;
+    Chart.defaults.plugins.legend.labels.pointStyle = "circle";
+    Chart.defaults.plugins.tooltip.backgroundColor = "#0f172a";
+    Chart.defaults.plugins.tooltip.titleColor = "#ffffff";
+    Chart.defaults.plugins.tooltip.bodyColor = "#e2e8f0";
+    Chart.defaults.plugins.datalabels.display = false;
 
-    if(chartDPT){
-        chartDPT.destroy();
-        chartDPT = null;
-    }
+    const palette = ["#0f766e", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#f97316", "#6366f1", "#0d9488"];
 
-    if(chartDusun){
-        chartDusun.destroy();
-        chartDusun = null;
-    }
+    function makeChart(canvasId, type, label, colors, extraOptions = {}) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) {
+            console.error("Canvas tidak ditemukan:", canvasId);
+            return null;
+        }
 
-    if(chartPendidikan){
-    chartPendidikan.destroy();
-    chartPendidikan = null;
-}
+        // Hindari konflik "Canvas is already in use" ketika dashboard dimuat ulang.
+        const existing = Chart.getChart(canvas);
+        if (existing) existing.destroy();
 
-if(chartUmur){
-    chartUmur.destroy();
-    chartUmur = null;
-}
-
-if(chartStatus){
-    chartStatus.destroy();
-    chartStatus = null;
-}
-
-if(chartPekerjaan){
-    chartPekerjaan.destroy();
-    chartPekerjaan = null;
-}
-
-    
-
-    // =========================
-    // Jenis Kelamin
-    // =========================
-
-    const laki = dataset.filter(x=>x.jk==="L").length;
-    const perempuan = dataset.filter(x=>x.jk==="P").length;
-
-    chartJK = new Chart(jkCanvas,{
-        type:"doughnut",
-        data:{
-            labels:["Laki-laki","Perempuan"],
-            datasets:[{
-                data:[laki,perempuan],
-                backgroundColor:["#2563eb","#ec4899"],
-                hoverBackgroundColor:["#1d4ed8","#db2777"]
-            }]
-        },
-       options:{
-    responsive:true,
-    plugins:{
-        legend:{
-            position:"bottom"
-        },
-        datalabels:{
-            color:"#fff",
-            font:{
-                weight:"bold",
-                size:14
+        const isBar = type === "bar";
+        const chart = new Chart(canvas, {
+            type,
+            data: {
+                labels: [],
+                datasets: [{
+                    label,
+                    data: [],
+                    backgroundColor: colors || palette,
+                    borderColor: colors || palette,
+                    borderWidth: isBar ? 0 : 2,
+                    borderRadius: isBar ? 6 : 0,
+                    borderSkipped: false,
+                    maxBarThickness: 28
+                }]
             },
-            formatter:(value,ctx)=>{
-                const total=ctx.dataset.data.reduce((a,b)=>a+b,0);
-                return total
-                    ? value+" ("+Math.round(value/total*100)+"%)"
-                    : "0%";
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: isBar ? "y" : "x",
+                interaction: { mode: "nearest", intersect: true },
+                plugins: {
+                    legend: { display: !isBar, position: "bottom" },
+                    tooltip: { enabled: true }
+                },
+                ...(isBar ? {
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { precision: 0 },
+                            grid: { color: "rgba(148,163,184,0.18)" }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { autoSkip: false, padding: 6 }
+                        }
+                    }
+                } : {}),
+                ...extraOptions
             }
-        }
-    }
-}
-    });
-
-    // =========================
-    // Agama
-    // =========================
-
-    const agama={};
-
-    dataset.forEach(x=>{
-        agama[x.agama||"Tidak Ada"]=(agama[x.agama||"Tidak Ada"]||0)+1;
-    });
-
-    chartAgama = new Chart(agamaCanvas,{
-        type:"pie",
-        data:{
-            labels:Object.keys(agama),
-            datasets:[{
-                data:Object.values(agama),
-                backgroundColor:["#0f766e","#2563eb","#d97706","#7c3aed","#db2777","#0891b2","#65a30d"]
-            }]
-        },
-       options:{
-    responsive:true,
-    plugins:{
-        legend:{
-            position:"bottom"
-        },
-        datalabels:{
-            color:"#fff",
-            font:{
-                weight:"bold",
-                size:14
-            },
-            formatter:(value,ctx)=>{
-                const total=ctx.dataset.data.reduce((a,b)=>a+b,0);
-                return total
-                    ? value+" ("+Math.round(value/total*100)+"%)"
-                    : "0%";
-            }
-        }
-    }
-}
-    });
-
-    // =========================
-    // DPT
-    // =========================
-
-    let wajib=0;
-    let belum=0;
-
-    dataset.forEach(x=>{
-        if(getAge(x.tanggal)>=17)
-            wajib++;
-        else
-            belum++;
-    });
-
-    chartDPT = new Chart(dptCanvas,{
-        type:"bar",
-        data:{
-            labels:["Wajib Pilih","Belum"],
-            datasets:[{
-                label:"Jumlah Penduduk",
-                data:[wajib,belum],
-                backgroundColor:["#10b981","#f59e0b"]
-            }]
-        },
-        options:{
-            responsive:true,
-            plugins:{
-                legend:{display:false}
-                
-            }
-        }
-    });
-
-    // =========================
-    // Dusun
-    // =========================
-
-    const dusun={};
-
-    dataset.forEach(x=>{
-        dusun[x.dusun||"-"]=(dusun[x.dusun||"-"]||0)+1;
-    });
-
-    chartDusun = new Chart(dusunCanvas,{
-        type:"bar",
-        data:{
-            labels:Object.keys(dusun),
-            datasets:[{
-                label:"Penduduk",
-                data:Object.values(dusun),
-                backgroundColor:"#10b981"
-            }]
-        },
-        options:{
-            responsive:true,
-            plugins:{
-                legend:{display:false}
-            }
-        }
-    });
-
-    const pendidikan = {};
-
-dataset.forEach(x=>{
-    const p = x.pendidikan || "Tidak Ada";
-    pendidikan[p] = (pendidikan[p] || 0) + 1;
-});
-
-chartPendidikan = new Chart(pendidikanCanvas,{
-    type:"bar",
-    data:{
-        labels:Object.keys(pendidikan),
-        datasets:[{
-            label:"Pendidikan",
-            data:Object.values(pendidikan),
-            backgroundColor:"#3b82f6"
-        }]
-    },
-    options:{
-        responsive:true,
-        plugins:{
-            legend:{display:false}
-        }
-    }
-});
-
-const umur = {
-    "0-5":0,
-    "6-12":0,
-    "13-17":0,
-    "18-35":0,
-    "36-60":0,
-    "60+":0
-};
-
-dataset.forEach(x=>{
-
-    const age = getAge(x.tanggal);
-
-    if(age<=5) umur["0-5"]++;
-    else if(age<=12) umur["6-12"]++;
-    else if(age<=17) umur["13-17"]++;
-    else if(age<=35) umur["18-35"]++;
-    else if(age<=60) umur["36-60"]++;
-    else umur["60+"]++;
-
-});
-
-chartUmur = new Chart(document.getElementById("chartUmur"),{
-    type:"pie",
-    data:{
-        labels:Object.keys(umur),
-        datasets:[{
-            data:Object.values(umur),
-            backgroundColor:["#0f766e","#0d9488","#2563eb","#6366f1","#d97706","#e11d48"]
-        }]
-    }
-});
-
-const status = {};
-
-dataset.forEach(x=>{
-
-    const s = x.statusKeluarga || "Tidak Ada";
-
-    status[s] = (status[s] || 0) + 1;
-
-});
-
-chartStatus = new Chart(statusCanvas,{
-
-    type:"doughnut",
-
-    data:{
-        labels:Object.keys(status),
-        datasets:[{
-            data:Object.values(status),
-            backgroundColor:[
-                "#10b981",
-                "#3b82f6",
-                "#f59e0b",
-                "#ef4444",
-                "#8b5cf6",
-                "#06b6d4"
-            ]
-        }]
-    },
-
-    options:{
-        responsive:true,
-        plugins:{
-            legend:{
-                position:"bottom"
-            }
-        }
+        });
+        return chart;
     }
 
-});
+    chartJK = makeChart("chartJK", "doughnut", "Penduduk", ["#2563eb", "#ec4899"]);
+    chartAgama = makeChart("chartAgama", "pie", "Penduduk", palette);
+    chartDPT = makeChart("chartDPT", "bar", "Jumlah Penduduk", ["#059669", "#f59e0b", "#94a3b8"]);
+    chartDusun = makeChart("chartDusun", "bar", "Jumlah Penduduk", "#10b981");
+    chartPendidikan = makeChart("chartPendidikan", "bar", "Jumlah Penduduk", "#3b82f6");
+    chartUmur = makeChart("chartUmur", "pie", "Penduduk", palette);
+    chartStatus = makeChart("chartStatus", "doughnut", "Penduduk", palette);
+    chartPekerjaan = makeChart("chartPekerjaan", "bar", "Jumlah Penduduk", "#f97316");
 
-const pekerjaan = {};
-
-dataset.forEach(x=>{
-
-    const p = x.pekerjaan || "Tidak Ada";
-
-    pekerjaan[p]=(pekerjaan[p]||0)+1;
-
-});
-
-chartPekerjaan = new Chart(pekerjaanCanvas,{
-
-    type:"bar",
-
-    data:{
-        labels:Object.keys(pekerjaan),
-        datasets:[{
-            label:"Pekerjaan",
-            data:Object.values(pekerjaan),
-            backgroundColor:"#f97316"
-        }]
-    },
-
-    options:{
-        responsive:true,
-        plugins:{
-            legend:{display:false}
-        }
-    }
-
-});
-    // Sinkronkan data awal seluruh grafik melalui satu fungsi perhitungan.
     refreshChartsFast();
 }
 
@@ -3812,52 +3525,67 @@ function renderDataReferencePages() {
 }
 
 // Satu sumber perhitungan untuk seluruh grafik dashboard.
+
 function refreshChartsFast() {
     const normalizeLabel = (value, fallback = "Belum Diisi") => {
         const clean = String(value ?? "").replace(/\s+/g, " ").trim();
         return clean || fallback;
     };
+
     const countNormalized = (key, fallback = "Belum Diisi") => {
         const groups = new Map();
         for (const person of dataset) {
-            const label = normalizeLabel(person[key], fallback);
+            const label = normalizeLabel(person?.[key], fallback);
             const normalized = label.toLocaleLowerCase("id-ID");
             if (!groups.has(normalized)) groups.set(normalized, { label, count: 0 });
-            groups.get(normalized).count++;
+            groups.get(normalized).count += 1;
         }
-        return [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "id"));
+        return [...groups.values()].sort((a, b) =>
+            b.count - a.count || a.label.localeCompare(b.label, "id")
+        );
     };
+
     const setChart = (chart, labels, values, colors) => {
-        if (!chart || !chart.data || !chart.data.datasets || !chart.data.datasets[0]) return;
+        if (!chart || !chart.data || !chart.data.datasets?.[0]) return;
+
         chart.data.labels = labels;
         chart.data.datasets[0].data = values;
-        if (colors) chart.data.datasets[0].backgroundColor = colors;
-        if (chart.config && chart.config.type === "bar" && chart.canvas && chart.canvas.parentElement) {
-            // Atur tinggi elemen canvas saja. Jangan menulis kembali ke chart.options:
-            // Chart.js menyediakan chart.options sebagai resolver Proxy. Menyalin
-            // chart.options.scales ke dirinya sendiri dapat memicu:
-            // "Recursion detected: _scriptable->_scriptable".
-            const dynamicHeight = Math.max(240, Math.min(520, 76 + labels.length * 34));
-            chart.canvas.parentElement.style.height = dynamicHeight + "px";
+        if (colors) {
+            chart.data.datasets[0].backgroundColor = colors;
+            chart.data.datasets[0].borderColor = colors;
+        }
+
+        // Kategori panjang dibuat lebih tinggi agar label/bar tidak bertumpuk.
+        if (chart.config.type === "bar" && chart.canvas?.parentElement) {
+            const height = Math.max(240, Math.min(560, 76 + labels.length * 34));
+            chart.canvas.parentElement.style.height = height + "px";
+            chart.options.scales.x.beginAtZero = true;
+            chart.options.scales.x.ticks.precision = 0;
+            chart.options.scales.y.ticks.autoSkip = false;
         }
         chart.update("none");
     };
 
     let laki = 0, perempuan = 0, wajib = 0, belum = 0, tanggalTidakValid = 0;
-    const umur = { "0-5":0, "6-12":0, "13-17":0, "18-35":0, "36-60":0, "60+":0, "Tidak Diketahui":0 };
+    const umur = {
+        "0-5": 0, "6-12": 0, "13-17": 0,
+        "18-35": 0, "36-60": 0, "60+": 0,
+        "Tidak Diketahui": 0
+    };
 
     for (const person of dataset) {
-        const jk = String(person.jk || "").trim().toUpperCase();
-        if (jk === "L") laki++;
-        else if (jk === "P") perempuan++;
+        const jk = String(person?.jk || "").trim().toUpperCase();
+        if (jk === "L" || jk === "LAKI-LAKI" || jk === "LAKI LAKI") laki++;
+        else if (jk === "P" || jk === "PEREMPUAN") perempuan++;
 
-        const age = getAge(person.tanggal);
+        const age = getAge(person?.tanggal);
         if (age === null) {
             tanggalTidakValid++;
             umur["Tidak Diketahui"]++;
         } else {
             if (age >= 17) wajib++;
             else belum++;
+
             if (age <= 5) umur["0-5"]++;
             else if (age <= 12) umur["6-12"]++;
             else if (age <= 17) umur["13-17"]++;
@@ -3873,18 +3601,19 @@ function refreshChartsFast() {
     const status = countNormalized("statusKeluarga");
     const pekerjaan = countNormalized("pekerjaan");
 
-    setChart(chartJK, ["Laki-laki", "Perempuan"], [laki, perempuan]);
+    setChart(chartJK, ["Laki-laki", "Perempuan"], [laki, perempuan], ["#2563eb", "#ec4899"]);
     setChart(chartAgama, agama.map(x => x.label), agama.map(x => x.count));
-    setChart(chartDPT,
+    setChart(
+        chartDPT,
         ["Usia 17 tahun ke atas", "Di bawah 17 tahun", "Tanggal lahir belum valid"],
         [wajib, belum, tanggalTidakValid],
         ["#059669", "#f59e0b", "#94a3b8"]
     );
-    setChart(chartDusun, dusun.map(x => x.label), dusun.map(x => x.count));
-    setChart(chartPendidikan, pendidikan.map(x => x.label), pendidikan.map(x => x.count));
+    setChart(chartDusun, dusun.map(x => x.label), dusun.map(x => x.count), "#10b981");
+    setChart(chartPendidikan, pendidikan.map(x => x.label), pendidikan.map(x => x.count), "#3b82f6");
     setChart(chartUmur, Object.keys(umur), Object.values(umur));
     setChart(chartStatus, status.map(x => x.label), status.map(x => x.count));
-    setChart(chartPekerjaan, pekerjaan.map(x => x.label), pekerjaan.map(x => x.count));
+    setChart(chartPekerjaan, pekerjaan.map(x => x.label), pekerjaan.map(x => x.count), "#f97316");
 }
 
 // =========================
