@@ -1651,17 +1651,17 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
 
                 <table style="width:100%;border-collapse:collapse;margin-top:18mm;table-layout:fixed;font-size:11pt;break-inside:avoid;page-break-inside:avoid;">
                     <tr>
-                        <td style="width:50%;text-align:center;vertical-align:top;padding:0 4mm;">
-                            ${includeCamat ? `<div style="white-space:nowrap;">No. ........../.........../...........</div>
-                            <div style="margin-top:1mm;font-weight:normal;">CAMAT SINDANG</div>
+                        <td style="width:50%;text-align:center;vertical-align:top;padding:0 2mm;">
+                            ${includeCamat ? `<div style="font-size:10pt;line-height:1.25;white-space:normal;">No. .................... / .................... / ....................</div>
+                            <div style="margin-top:1mm;font-weight:normal;line-height:1.25;">CAMAT SINDANG</div>
                             <div style="height:31mm;"></div>
-                            <div style="width:58%;border-top:1px solid #000;margin:0 auto;"></div>` : ``}
+                            <div style="width:85%;border-top:1px solid #000;margin:0 auto;"></div>` : ``}
                         </td>
-                        <td style="width:50%;text-align:center;vertical-align:top;padding:0 4mm;">
-                            <div>${state.settings.village_name}, ${formatDateIndo(dateVal)}</div>
-                            <div style="margin-top:1mm;">${escHtml(state.settings.head_title)},</div>
+                        <td style="width:50%;text-align:center;vertical-align:top;padding:0 2mm;">
+                            <div style="line-height:1.25;">${state.settings.village_name}, ${formatDateIndo(dateVal)}</div>
+                            <div style="margin-top:1mm;line-height:1.25;">${escHtml(state.settings.head_title)},</div>
                             <div style="height:31mm;"></div>
-                            <div style="font-weight:bold;text-decoration:underline;">${escHtml(state.settings.signer_name)}</div>
+                            <div style="font-weight:bold;text-decoration:underline;line-height:1.25;">${escHtml(state.settings.signer_name)}</div>
                         </td>
                     </tr>
                 </table>
