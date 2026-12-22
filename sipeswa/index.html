@@ -87,7 +87,7 @@
         .kop-line-thick { border-top: 3px solid #000; margin-top: 1mm; }
         .kop-line-thin { border-top: 1px solid #000; margin-top: 1.2mm; margin-bottom: 10mm; }
         @media print {
-            @page { margin: 0; }
+            @page { size: 215mm 330mm; margin: 0; }
             html, body { margin:0 !important; padding:0 !important; background:#fff !important; }
             body * { visibility: hidden; }
             #print-area, #print-area * { visibility: visible; }
@@ -104,15 +104,16 @@
                 top: auto !important;
                 transform: none !important;
                 width: 215mm;
-                min-height: 330mm;
+                height: 330mm;
+                min-height: 0 !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                overflow: visible !important;
+                overflow: hidden !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
-            #print-area.paper-a4 { width:210mm; min-height:297mm; }
-            #print-area.paper-f4 { width:215mm; min-height:330mm; }
+            #print-area.paper-a4 { width:210mm; height:297mm; }
+            #print-area.paper-f4 { width:215mm; height:330mm; }
         }
         /* Custom scrollbar */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -1480,7 +1481,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                             <div class="grid grid-cols-2 gap-2 pt-2">
                                 <button onclick="saveOrIssueLetter('DRAFT')" class="px-3 py-2.5 rounded-xl border border-slate-300 font-semibold text-xs hover:bg-slate-50">Simpan Draft</button>
                                 <button onclick="saveOrIssueLetter('TERBIT')" class="px-3 py-2.5 rounded-xl bg-pemdes-900 text-white font-bold text-xs hover:bg-pemdes-800">Terbitkan Surat</button>
-                                <button onclick="window.print()" class="px-3 py-2.5 rounded-xl bg-gold-500 text-pemdes-950 font-bold text-xs hover:bg-gold-400">Cetak Surat</button>
+                                <button onclick="printLetterOnePage()" class="px-3 py-2.5 rounded-xl bg-gold-500 text-pemdes-950 font-bold text-xs hover:bg-gold-400">Cetak Surat</button>
                                 <button onclick="downloadLetterPDF()" class="px-3 py-2.5 rounded-xl bg-blue-700 text-white font-bold text-xs hover:bg-blue-600">Download PDF</button>
                             </div>
                         </div>
@@ -1661,9 +1662,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
         }
 
         async function saveOrIssueLetter(mode) {
-            if (!state.dbConnected || !state.supabase) {
-                return showToast('Database belum terhubung. Surat tidak dapat disimpan atau diterbitkan.', 'error');
-            }
+            if (!state.dbConnected || !state.supabase) return showToast('Database belum terhubung. Surat tidak dapat disimpan atau diterbitkan.', 'error');
             const tplId = parseInt(document.getElementById('cl-template').value, 10);
             const tpl = state.templates.find(t => Number(t.id) === tplId);
             if (!tpl) return showToast('Jenis surat tidak ditemukan. Muat ulang data katalog.', 'error');
@@ -1676,50 +1675,52 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             state.lastIssuedNumber = '';
             updateLetterPreview();
             const payload = {
-                classification_code: tpl.classification_code,
-                template_id: tpl.id,
+                classification_code: tpl.classification_code, template_id: tpl.id,
                 letter_type_name: tpl.name,
                 resident_id: document.getElementById('cl-resident').value || null,
-                resident_nik: nik,
-                resident_name: name,
+                resident_nik: nik, resident_name: name,
                 purpose: document.getElementById('cl-purpose').value || '-',
                 content_html: document.getElementById('print-area').innerHTML,
                 paper_size: document.getElementById('cl-paper').value,
-                issue_date: issueDate,
-                status: 'DRAFT'
+                issue_date: issueDate, status: 'DRAFT'
             };
-
             try {
-                const { data: inserted, error } = await state.supabase.from('letters').insert([payload]).select().single();
-                if (error) throw error;
+                let letterId = state.draftLetter?.id || null;
+                if (letterId) {
+                    const { data: updatedDraft, error } = await state.supabase.from('letters')
+                        .update(payload).eq('id', letterId).eq('status', 'DRAFT').select().maybeSingle();
+                    if (error) throw error;
+                    if (!updatedDraft) letterId = null;
+                }
+                if (!letterId) {
+                    const { data: inserted, error } = await state.supabase.from('letters').insert([payload]).select().single();
+                    if (error) throw error;
+                    letterId = inserted.id;
+                }
+                state.draftLetter = { id: letterId, ...payload };
 
                 if (mode === 'TERBIT') {
-                    // Nomor resmi wajib dibuat oleh RPC PostgreSQL yang atomik, bukan browser.
                     const { data: rpcRes, error: rpcErr } = await state.supabase.rpc('issue_letter_number', {
-                        p_letter_id: inserted.id,
-                        p_classification_code: tpl.classification_code,
-                        p_issue_date: issueDate
+                        p_letter_id: letterId, p_classification_code: tpl.classification_code, p_issue_date: issueDate
                     });
                     if (rpcErr) throw rpcErr;
                     const rpcRow = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
                     const assigned = rpcRow?.assigned_number || rpcRow?.letter_number || '';
-                    if (!assigned) throw new Error('RPC tidak mengembalikan nomor surat. Periksa fungsi issue_letter_number di Supabase.');
-
+                    if (!assigned) throw new Error('Nomor surat tidak diterima dari database. Periksa fungsi issue_letter_number di Supabase.');
                     state.lastIssuedNumber = assigned;
                     updateLetterPreview(assigned);
-                    // Simpan ulang snapshot final setelah nomor diterbitkan agar arsip tidak menyimpan [OTOMATIS].
                     const { error: updateErr } = await state.supabase.from('letters').update({
                         content_html: document.getElementById('print-area').innerHTML,
-                        letter_number: assigned,
-                        status: 'TERBIT'
-                    }).eq('id', inserted.id);
+                        letter_number: assigned, status: 'TERBIT'
+                    }).eq('id', letterId);
                     if (updateErr) {
                         state.lastIssuedNumber = '';
-                        throw new Error('Nomor telah diproses, tetapi snapshot arsip gagal diperbarui. Jangan terbitkan ulang; periksa arsip database. ' + updateErr.message);
+                        throw new Error('Nomor telah diproses, tetapi arsip belum selesai diperbarui. Jangan terbitkan ulang; periksa arsip database. ' + updateErr.message);
                     }
+                    state.draftLetter = null;
                     showToast(`Surat berhasil diterbitkan dengan nomor: ${assigned}`, 'success');
                 } else {
-                    showToast('Draft surat berhasil disimpan. Draft belum memiliki nomor resmi.', 'success');
+                    showToast('Draft surat berhasil disimpan. Draft dapat dilanjutkan tanpa membuat arsip draft baru.', 'success');
                 }
                 await loadAllData();
             } catch (err) {
@@ -1727,52 +1728,43 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             }
         }
 
-        async function downloadLetterPDF() {
-            if (!state.lastIssuedNumber) {
-                showToast('PDF resmi hanya dapat diunduh setelah surat berhasil diterbitkan dan memperoleh nomor dari database. Draft belum boleh dicetak sebagai surat resmi.', 'warning');
-                return;
-            }
-            const area = document.getElementById('print-area');
-            const name = (document.getElementById('cl-name')?.value || 'Surat').replace(/\s+/g, '_');
+        function getLetterPaperDimensions() {
             const paper = document.getElementById('cl-paper')?.value || 'F4';
-            const oldTransform = area.style.transform;
-            const oldPosition = area.style.position;
-            const oldLeft = area.style.left;
-            const oldTop = area.style.top;
+            return paper === 'A4' ? { width: 210, height: 297, format: 'a4' } : { width: 215, height: 330, format: [215, 330] };
+        }
 
+        function printLetterOnePage() {
+            const area = document.getElementById('print-area');
+            if (!area) return;
+            const paper = getLetterPaperDimensions();
+            let style = document.getElementById('sipeswa-print-page-style');
+            if (!style) { style = document.createElement('style'); style.id = 'sipeswa-print-page-style'; document.head.appendChild(style); }
+            style.textContent = `@media print { @page { size: ${paper.width}mm ${paper.height}mm; margin: 0; } }`;
+            area.classList.toggle('paper-a4', paper.format === 'a4');
+            area.classList.toggle('paper-f4', paper.format !== 'a4');
+            window.print();
+        }
+
+        async function downloadLetterPDF() {
+            if (!state.lastIssuedNumber) return showToast('PDF resmi hanya dapat diunduh setelah surat berhasil diterbitkan dan memperoleh nomor dari database. Draft belum menjadi surat resmi.', 'warning');
+            const area = document.getElementById('print-area');
+            const name = (document.getElementById('cl-name')?.value || 'Surat').replace(/[^a-z0-9_-]+/gi, '_');
+            const paper = getLetterPaperDimensions();
             try {
-                // Ekspor memakai ukuran dokumen asli, bukan skala tampilan layar.
-                area.style.transform = 'none';
-                area.style.position = 'relative';
-                area.style.left = 'auto';
-                area.style.top = 'auto';
-                await html2pdf().set({
+                const canvas = await html2pdf().set({
                     margin: 0,
-                    filename: `SIPESWA_${name}.pdf`,
-                    image: { type: 'jpeg', quality: 0.98 },
-                    html2canvas: {
-                        scale: 2,
-                        useCORS: true,
-                        backgroundColor: '#ffffff',
-                        scrollX: 0,
-                        scrollY: 0
-                    },
-                    jsPDF: {
-                        unit: 'mm',
-                        format: paper === 'A4' ? 'a4' : [215, 330],
-                        orientation: 'portrait'
-                    },
-                    pagebreak: { mode: ['css', 'legacy'] }
-                }).from(area).save();
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }
+                }).from(area).toCanvas().get('canvas');
+                const JsPDF = window.jspdf?.jsPDF || window.jsPDF;
+                if (!JsPDF) throw new Error('Mesin PDF tidak tersedia. Muat ulang halaman dan coba kembali.');
+                const pdf = new JsPDF({ orientation: 'portrait', unit: 'mm', format: paper.format, compress: true });
+                const fit = Math.min(paper.width / canvas.width, paper.height / canvas.height);
+                const w = canvas.width * fit, h = canvas.height * fit;
+                pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', (paper.width-w)/2, (paper.height-h)/2, w, h, undefined, 'FAST');
+                pdf.save(`SIPESWA_${name}.pdf`);
             } catch (err) {
                 showToast('Gagal membuat PDF: ' + (err?.message || err), 'error');
-            } finally {
-                area.style.transform = oldTransform;
-                area.style.position = oldPosition;
-                area.style.left = oldLeft;
-                area.style.top = oldTop;
-                fitLetterPreview();
-            }
+            } finally { fitLetterPreview(); }
         }
 
         // =========================================================================
