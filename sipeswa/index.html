@@ -63,6 +63,27 @@
         .official-paper table { max-width:100%; }
         .paper-a4 { width: 210mm; min-height: 297mm; padding: 18mm 20mm; }
         .paper-f4 { width: 215mm; min-height: 330mm; padding: 18mm 20mm; }
+        /* Area pratinjau mengikuti lebar layar, tetapi ukuran kertas asli tetap mm. */
+        .paper-preview-frame {
+            position: relative;
+            width: 100%;
+            min-width: 0;
+            overflow: hidden;
+            display: block;
+        }
+        #print-area {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform-origin: top center;
+            margin: 0;
+            flex: none;
+            box-sizing: border-box;
+        }
+        .official-paper, .official-paper * { box-sizing: border-box; }
+        .official-paper p { overflow-wrap: anywhere; }
+        .official-paper table { width: 100%; }
+        .official-paper td { overflow-wrap: anywhere; word-break: normal; }
         .kop-line-thick { border-top: 3px solid #000; margin-top: 1mm; }
         .kop-line-thin { border-top: 1px solid #000; margin-top: 1.2mm; margin-bottom: 10mm; }
         @media print {
@@ -70,11 +91,25 @@
             html, body { margin:0 !important; padding:0 !important; background:#fff !important; }
             body * { visibility: hidden; }
             #print-area, #print-area * { visibility: visible; }
+            .paper-preview-frame {
+                display: block !important;
+                position: static !important;
+                width: auto !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
             #print-area {
-                position: absolute; left: 0; top: 0;
-                width: 215mm; min-height: 330mm;
-                box-shadow: none !important; margin: 0 !important;
-                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+                position: relative !important;
+                left: auto !important;
+                top: auto !important;
+                transform: none !important;
+                width: 215mm;
+                min-height: 330mm;
+                box-shadow: none !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
             #print-area.paper-a4 { width:210mm; min-height:297mm; }
             #print-area.paper-f4 { width:215mm; min-height:330mm; }
@@ -306,6 +341,12 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             letterhead_line3: 'DESA RAMBATAN WETAN',
             letterhead_tagline: 'Jln. Pintu Air No.97 Km 5 Rambatan Wetan Kec. Sindang, Kab. Indramayu Kode Pos 45251',
             letterhead_social: 'Pemdes Rambatan Wetan  |  Rambatanwetan03@gmail.com  |  08981455222  |  Rambatanwetan.desa.id',
+            letterhead_facebook: 'Pemdes Rambatan Wetan',
+            letterhead_gmail: 'Rambatanwetan03@gmail.com',
+            letterhead_whatsapp: '08981455222',
+            letterhead_website: 'Rambatanwetan.desa.id',
+            letterhead_facebook_icon: '', letterhead_gmail_icon: '',
+            letterhead_whatsapp_icon: '', letterhead_website_icon: '',
             letterhead_logo: '',
             theme_name: 'sky'
         };
@@ -430,6 +471,14 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             const payload = {
                 letterhead_line1: vals[0], letterhead_line2: vals[1], letterhead_line3: vals[2],
                 letterhead_tagline: vals[3], letterhead_social: vals[4], letterhead_logo: vals[5],
+                letterhead_facebook: document.getElementById('lh-facebook')?.value.trim() || '',
+                letterhead_gmail: document.getElementById('lh-gmail')?.value.trim() || '',
+                letterhead_whatsapp: document.getElementById('lh-whatsapp')?.value.trim() || '',
+                letterhead_website: document.getElementById('lh-website')?.value.trim() || '',
+                letterhead_facebook_icon: state.settings.letterhead_facebook_icon || '',
+                letterhead_gmail_icon: state.settings.letterhead_gmail_icon || '',
+                letterhead_whatsapp_icon: state.settings.letterhead_whatsapp_icon || '',
+                letterhead_website_icon: state.settings.letterhead_website_icon || '',
                 theme_name: document.getElementById('set-theme')?.value || 'sky',
                 gradient_mode: document.getElementById('set-gradient')?.value || 'gradient'
             };
@@ -451,7 +500,10 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     <div class="lh-title">${escHtml(st.letterhead_line2 || '')}</div>
                     <div class="lh-title" style="font-size:21px">${escHtml(st.letterhead_line3 || '')}</div>
                     <div class="lh-sub">${escHtml(st.letterhead_tagline || '')}</div>
-                    <div class="lh-contact">${escHtml(st.letterhead_social || '')}</div>
+                    <div class="lh-contact" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 13px;margin-top:3px">
+                        ${['facebook','gmail','whatsapp','website'].map(k => `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap"><img src="${st['letterhead_'+k+'_icon'] || ''}" style="width:17px;height:17px;object-fit:contain;${st['letterhead_'+k+'_icon']?'':'display:none'}"><b style="${st['letterhead_'+k+'_icon']?'display:none':''}">${({facebook:'f',gmail:'✉',whatsapp:'☎',website:'🌐'})[k]}</b>${escHtml(st['letterhead_'+k] || '')}</span>`).join('')}
+                    </div>
+                    ${st.letterhead_social ? `<div class="lh-contact">${escHtml(st.letterhead_social)}</div>` : ''}
                 </div><div></div></div><div class="lh-rule"></div>`;
         }
         function uploadLetterheadLogo(input) {
@@ -465,6 +517,21 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 const field = document.getElementById('lh-logo');
                 if (field) field.value = reader.result;
                 renderLetterheadPreview();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function uploadLetterheadSocialIcon(type, input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) return showToast('Pilih file gambar ikon.', 'error');
+            if (file.size > 300 * 1024) return showToast('Ukuran setiap ikon maksimal 300 KB.', 'error');
+            const reader = new FileReader();
+            reader.onload = () => {
+                const key = 'letterhead_' + type + '_icon';
+                state.settings[key] = reader.result;
+                renderLetterheadPreview();
+                showToast('Ikon ' + type + ' berhasil dimuat. Klik Simpan Tema & Kop Surat untuk menyimpan.', 'success');
             };
             reader.readAsDataURL(file);
         }
@@ -1367,8 +1434,11 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     </div>
 
                     <!-- Live Preview -->
-                    <div class="xl:col-span-7 overflow-x-auto bg-slate-200 p-4 rounded-2xl border border-slate-300">
-                        <div id="print-area" class="official-paper paper-f4 shadow-xl"></div>
+                    <div class="xl:col-span-7 min-w-0 overflow-hidden bg-slate-200 p-3 sm:p-4 rounded-2xl border border-slate-300">
+                        <div id="paper-preview-frame" class="paper-preview-frame">
+                            <div id="print-area" class="official-paper paper-f4 shadow-xl"></div>
+                        </div>
+                        <p class="mt-2 text-center text-[11px] text-slate-500">Pratinjau otomatis menyesuaikan layar. Ukuran asli dipertahankan saat cetak/PDF.</p>
                     </div>
                 </div>
             `;
@@ -1393,6 +1463,29 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             document.getElementById('cl-job').value = r.occupation;
             document.getElementById('cl-address').value = `${r.address} RT ${r.rt} RW ${r.rw} Desa ${r.village}`;
             updateLetterPreview();
+        }
+
+        // Skala hanya untuk pratinjau layar. Ukuran fisik dokumen tidak diubah.
+        function fitLetterPreview() {
+            const area = document.getElementById('print-area');
+            const frame = document.getElementById('paper-preview-frame');
+            if (!area || !frame) return;
+
+            const isA4 = area.classList.contains('paper-a4');
+            const paperWidthPx = (isA4 ? 210 : 215) * 96 / 25.4;
+            const paperHeightPx = (isA4 ? 297 : 330) * 96 / 25.4;
+            const availableWidth = Math.max(0, frame.clientWidth);
+            if (!availableWidth) return;
+
+            const scale = Math.min(1, availableWidth / paperWidthPx);
+            area.style.transform = `translateX(-50%) scale(${scale})`;
+            frame.style.height = `${paperHeightPx * scale}px`;
+        }
+
+        // Ukuran pratinjau dihitung ulang saat jendela atau panel berubah ukuran.
+        if (!window.__sipeswaPreviewResizeBound) {
+            window.addEventListener('resize', () => requestAnimationFrame(fitLetterPreview));
+            window.__sipeswaPreviewResizeBound = true;
         }
 
         function updateLetterPreview(assignedNumber = null) {
@@ -1425,7 +1518,10 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                             <div style="font-size:13pt; line-height:1.15; font-weight:normal; text-transform:uppercase;">${escHtml(state.settings.letterhead_line2 || `KECAMATAN ${state.settings.subdistrict}`).toUpperCase()}</div>
                             <div style="font-size:16pt; line-height:1.15; font-weight:bold; text-transform:uppercase; letter-spacing:.5px;">${escHtml(state.settings.letterhead_line3 || `DESA ${state.settings.village_name}`).toUpperCase()}</div>
                             <div style="font-size:8.5pt; line-height:1.2; font-style:italic; margin-top:1.5mm;">${escHtml(state.settings.letterhead_tagline || state.settings.office_address)}</div>
-                            <div style="font-size:7.8pt; line-height:1.2; margin-top:1mm; overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_social || '')}</div>
+                            <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1.5mm 3mm;font-size:7.8pt;line-height:1.1;margin-top:1mm;">
+                                ${['facebook','gmail','whatsapp','website'].map(k => `<span style="display:inline-flex;align-items:center;gap:1mm;white-space:nowrap"><img src="${state.settings['letterhead_'+k+'_icon'] || ''}" style="width:4.2mm;height:4.2mm;object-fit:contain;${state.settings['letterhead_'+k+'_icon']?'':'display:none'}"><b style="${state.settings['letterhead_'+k+'_icon']?'display:none':''}">${({facebook:'f',gmail:'✉',whatsapp:'☎',website:'🌐'})[k]}</b>${escHtml(state.settings['letterhead_'+k] || '')}</span>`).join('')}
+                            </div>
+                            ${state.settings.letterhead_social ? `<div style="font-size:7pt;line-height:1.1;margin-top:.5mm;">${escHtml(state.settings.letterhead_social)}</div>` : ''}
                         </td>
                         <td style="width:27mm; vertical-align:middle;"></td>
                     </tr>
@@ -1464,6 +1560,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     </div>
                 </div>
             `;
+            requestAnimationFrame(fitLetterPreview);
         }
 
         async function saveOrIssueLetter(mode) {
@@ -1533,7 +1630,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             }
         }
 
-        function downloadLetterPDF() {
+        async function downloadLetterPDF() {
             if (!state.lastIssuedNumber) {
                 showToast('PDF resmi hanya dapat diunduh setelah surat berhasil diterbitkan dan memperoleh nomor dari database. Draft belum boleh dicetak sebagai surat resmi.', 'warning');
                 return;
@@ -1541,12 +1638,44 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             const area = document.getElementById('print-area');
             const name = (document.getElementById('cl-name')?.value || 'Surat').replace(/\s+/g, '_');
             const paper = document.getElementById('cl-paper')?.value || 'F4';
-            html2pdf().set({
-                margin: 0,
-                filename: `SIPESWA_${name}.pdf`,
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: paper === 'A4' ? 'a4' : [215, 330], orientation: 'portrait' }
-            }).from(area).save();
+            const oldTransform = area.style.transform;
+            const oldPosition = area.style.position;
+            const oldLeft = area.style.left;
+            const oldTop = area.style.top;
+
+            try {
+                // Ekspor memakai ukuran dokumen asli, bukan skala tampilan layar.
+                area.style.transform = 'none';
+                area.style.position = 'relative';
+                area.style.left = 'auto';
+                area.style.top = 'auto';
+                await html2pdf().set({
+                    margin: 0,
+                    filename: `SIPESWA_${name}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        scrollX: 0,
+                        scrollY: 0
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: paper === 'A4' ? 'a4' : [215, 330],
+                        orientation: 'portrait'
+                    },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                }).from(area).save();
+            } catch (err) {
+                showToast('Gagal membuat PDF: ' + (err?.message || err), 'error');
+            } finally {
+                area.style.transform = oldTransform;
+                area.style.position = oldPosition;
+                area.style.left = oldLeft;
+                area.style.top = oldTop;
+                fitLetterPreview();
+            }
         }
 
         // =========================================================================
@@ -1739,8 +1868,18 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                 <div><label class="text-xs font-semibold">Baris 2</label><input id="lh-line2" value="${escHtml(state.settings.letterhead_line2||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div><label class="text-xs font-semibold">Baris 3 / Nama Desa</label><input id="lh-line3" value="${escHtml(state.settings.letterhead_line3||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div><label class="text-xs font-semibold">Alamat / Keterangan</label><input id="lh-tagline" value="${escHtml(state.settings.letterhead_tagline||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
-                                <div class="md:col-span-2"><label class="text-xs font-semibold">Kontak / Media Sosial (tulisan bebas)</label><input id="lh-social" value="${escHtml(state.settings.letterhead_social||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
-                                <div class="md:col-span-2"><label class="text-xs font-semibold">URL Logo (opsional)</label><input id="lh-logo" value="${escHtml(state.settings.letterhead_logo||'')}" placeholder="https://... atau unggah logo di bawah" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadLogo(this)" class="mt-2 text-xs"></div>
+                                <div class="md:col-span-2 rounded-xl border p-3 space-y-3">
+                                    <div class="font-semibold text-sm text-slate-800">Kontak pada Kop Surat (ikon dan tulisan)</div>
+                                    <p class="text-xs text-slate-500">Unggah gambar ikon Facebook, Gmail, WhatsApp, dan website agar tampil seperti contoh. Gunakan PNG/JPG transparan, disarankan ukuran 64×64 px.</p>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div><label class="text-xs font-semibold">Facebook</label><input id="lh-facebook" value="${escHtml(state.settings.letterhead_facebook||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadSocialIcon('facebook',this)" class="mt-1 text-xs"></div>
+                                        <div><label class="text-xs font-semibold">Gmail</label><input id="lh-gmail" value="${escHtml(state.settings.letterhead_gmail||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadSocialIcon('gmail',this)" class="mt-1 text-xs"></div>
+                                        <div><label class="text-xs font-semibold">WhatsApp</label><input id="lh-whatsapp" value="${escHtml(state.settings.letterhead_whatsapp||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadSocialIcon('whatsapp',this)" class="mt-1 text-xs"></div>
+                                        <div><label class="text-xs font-semibold">Website</label><input id="lh-website" value="${escHtml(state.settings.letterhead_website||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadSocialIcon('website',this)" class="mt-1 text-xs"></div>
+                                    </div>
+                                </div>
+                                <div class="md:col-span-2"><label class="text-xs font-semibold">Teks kontak tambahan (opsional)</label><input id="lh-social" value="${escHtml(state.settings.letterhead_social||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div class="md:col-span-2"><label class="text-xs font-semibold">URL Logo Kabupaten (opsional)</label><input id="lh-logo" value="${escHtml(state.settings.letterhead_logo||'')}" placeholder="https://... atau unggah logo di bawah" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadLogo(this)" class="mt-2 text-xs"></div>
                             </div>
                             <div class="letterhead-preview rounded-xl" id="letterhead-live-preview"></div>
                             <button onclick="saveBrandingSettings()" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm">Simpan Tema & Kop Surat</button>
