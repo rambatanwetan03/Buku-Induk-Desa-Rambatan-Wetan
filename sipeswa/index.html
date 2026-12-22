@@ -348,7 +348,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             letterhead_facebook_icon: '', letterhead_gmail_icon: '',
             letterhead_whatsapp_icon: '', letterhead_website_icon: '',
             letterhead_logo: '',
-            sipeswa_logo: '', letterhead_font1: 13, letterhead_font2: 13, letterhead_font3: 16, letterhead_tagline_size: 8.5, letterhead_contact_size: 7.8, letterhead_logo_width: 24, letterhead_logo_height: 29,
+            sipeswa_logo: '', letterhead_font1: 13, letterhead_font2: 13, letterhead_font3: 16, letterhead_tagline_size: 8.5, letterhead_contact_size: 7.8, letterhead_logo_width: 24, letterhead_logo_height: 29, letterhead_line_height: 1.05, letterhead_rule_gap: 1, letterhead_double_rule_gap: 0.8, letterhead_rule_thickness: 2,
             theme_name: 'sky'
         };
 
@@ -488,6 +488,10 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 letterhead_contact_size: Number(document.getElementById('lh-contact-size')?.value || 7.8),
                 letterhead_logo_width: Number(document.getElementById('lh-logo-width')?.value || 24),
                 letterhead_logo_height: Number(document.getElementById('lh-logo-height')?.value || 29),
+                letterhead_line_height: Number(document.getElementById('lh-line-height')?.value || 1.05),
+                letterhead_rule_gap: Number(document.getElementById('lh-rule-gap')?.value || 1),
+                letterhead_double_rule_gap: Number(document.getElementById('lh-double-rule-gap')?.value || 0.8),
+                letterhead_rule_thickness: Number(document.getElementById('lh-rule-thickness')?.value || 2),
                 theme_name: document.getElementById('set-theme')?.value || 'sky',
                 gradient_mode: document.getElementById('set-gradient')?.value || 'gradient'
             };
@@ -536,15 +540,15 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             el.innerHTML = `<div style="display:grid;grid-template-columns:76px minmax(0,1fr) 76px;align-items:center;gap:8px;min-height:112px">
                 <img src="${escHtml(logo)}" alt="Lambang Kabupaten Indramayu" style="width:68px;height:94px;object-fit:contain;justify-self:center">
                 <div style="text-align:center;min-width:0">
-                    <div class="lh-title" style="font-size:${Number(st.letterhead_font1)||19}px">${escHtml(st.letterhead_line1 || '')}</div>
-                    <div class="lh-title" style="font-size:${Number(st.letterhead_font2)||19}px">${escHtml(st.letterhead_line2 || '')}</div>
-                    <div class="lh-title" style="font-size:${Number(st.letterhead_font3)||21}px">${escHtml(st.letterhead_line3 || '')}</div>
+                    <div class="lh-title" style="font-size:${Number(st.letterhead_font1)||19}px;line-height:${Math.min(1.8,Math.max(0.8,Number(st.letterhead_line_height)||1.05))}">${escHtml(st.letterhead_line1 || '')}</div>
+                    <div class="lh-title" style="font-size:${Number(st.letterhead_font2)||19}px;line-height:${Math.min(1.8,Math.max(0.8,Number(st.letterhead_line_height)||1.05))}">${escHtml(st.letterhead_line2 || '')}</div>
+                    <div class="lh-title" style="font-size:${Number(st.letterhead_font3)||21}px;line-height:${Math.min(1.8,Math.max(0.8,Number(st.letterhead_line_height)||1.05))}">${escHtml(st.letterhead_line3 || '')}</div>
                     <div class="lh-sub" style="font-size:${Number(st.letterhead_tagline_size)||13}px">${escHtml(st.letterhead_tagline || '')}</div>
-                    <div class="lh-contact" style="font-size:${Number(st.letterhead_contact_size)||11}px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 13px;margin-top:3px">
+                    <div class="lh-contact" style="font-size:${Number(st.letterhead_contact_size)||11}px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 13px;margin-top:1px;line-height:1.05">
                         ${['facebook','gmail','whatsapp','website'].map(k => `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap"><img src="${st['letterhead_'+k+'_icon'] || ''}" style="width:17px;height:17px;object-fit:contain;${st['letterhead_'+k+'_icon']?'':'display:none'}"><b style="${st['letterhead_'+k+'_icon']?'display:none':''}">${({facebook:'f',gmail:'✉',whatsapp:'☎',website:'🌐'})[k]}</b>${escHtml(st['letterhead_'+k] || '')}</span>`).join('')}
                     </div>
                     ${st.letterhead_social ? `<div class="lh-contact">${escHtml(st.letterhead_social)}</div>` : ''}
-                </div><div></div></div><div class="lh-rule"></div>`;
+                </div><div></div></div><div class="lh-rule" style="margin-top:${Math.min(10,Math.max(0,Number(st.letterhead_rule_gap)||1))}mm;height:${Math.min(4,Math.max(0.3,Number(st.letterhead_double_rule_gap)||0.8))}mm;border-top-width:${Math.min(5,Math.max(1,Number(st.letterhead_rule_thickness)||2))}px"></div>`;
         }
         function uploadLetterheadLogo(input) {
             const file = input.files?.[0];
@@ -1605,11 +1609,11 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                             <img src="${escHtml(state.settings.letterhead_logo || OFFICIAL_INDRAMAYU_LOGO)}" alt="Lambang Kabupaten Indramayu" style="display:block;width:${Math.min(25,Math.max(10,Number(state.settings.letterhead_logo_width)||24))}mm;height:${Math.min(45,Math.max(10,Number(state.settings.letterhead_logo_height)||29))}mm;object-fit:contain;margin:0 auto;">
                         </td>
                         <td style="text-align:center; vertical-align:middle; padding:0;">
-                            <div style="font-size:${Math.min(30,Math.max(6,Number(state.settings.letterhead_font1)||13))}pt; line-height:1.15; font-weight:normal; text-transform:uppercase;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line1 || `PEMERINTAH KABUPATEN ${state.settings.regency}`).toUpperCase()}</div>
-                            <div style="font-size:${Math.min(30,Math.max(6,Number(state.settings.letterhead_font2)||13))}pt; line-height:1.15; font-weight:normal; text-transform:uppercase;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line2 || `KECAMATAN ${state.settings.subdistrict}`).toUpperCase()}</div>
+                            <div style="font-size:${Math.min(30,Math.max(6,Number(state.settings.letterhead_font1)||13))}pt; line-height:${Math.min(1.8,Math.max(0.8,Number(state.settings.letterhead_line_height)||1.05))}; font-weight:normal; text-transform:uppercase;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line1 || `PEMERINTAH KABUPATEN ${state.settings.regency}`).toUpperCase()}</div>
+                            <div style="font-size:${Math.min(30,Math.max(6,Number(state.settings.letterhead_font2)||13))}pt; line-height:${Math.min(1.8,Math.max(0.8,Number(state.settings.letterhead_line_height)||1.05))}; font-weight:normal; text-transform:uppercase;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line2 || `KECAMATAN ${state.settings.subdistrict}`).toUpperCase()}</div>
                             <div style="font-size:${Math.min(32,Math.max(6,Number(state.settings.letterhead_font3)||16))}pt; line-height:1.15; font-weight:bold; text-transform:uppercase; letter-spacing:.5px;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line3 || `DESA ${state.settings.village_name}`).toUpperCase()}</div>
-                            <div style="font-size:${Math.min(18,Math.max(5,Number(state.settings.letterhead_tagline_size)||8.5))}pt; line-height:1.2; font-style:italic; margin-top:1.5mm;">${escHtml(state.settings.letterhead_tagline || state.settings.office_address)}</div>
-                            <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1.5mm 3mm;font-size:${Math.min(16,Math.max(5,Number(state.settings.letterhead_contact_size)||7.8))}pt;line-height:1.1;margin-top:1mm;">
+                            <div style="font-size:${Math.min(18,Math.max(5,Number(state.settings.letterhead_tagline_size)||8.5))}pt; line-height:1.1; font-style:italic; margin-top:.5mm;">${escHtml(state.settings.letterhead_tagline || state.settings.office_address)}</div>
+                            <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1.5mm 3mm;font-size:${Math.min(16,Math.max(5,Number(state.settings.letterhead_contact_size)||7.8))}pt;line-height:1.05;margin-top:.5mm;">
                                 ${['facebook','gmail','whatsapp','website'].map(k => `<span style="display:inline-flex;align-items:center;gap:1mm;white-space:nowrap"><img src="${state.settings['letterhead_'+k+'_icon'] || ''}" style="width:4.2mm;height:4.2mm;object-fit:contain;${state.settings['letterhead_'+k+'_icon']?'':'display:none'}"><b style="${state.settings['letterhead_'+k+'_icon']?'display:none':''}">${({facebook:'f',gmail:'✉',whatsapp:'☎',website:'🌐'})[k]}</b>${escHtml(state.settings['letterhead_'+k] || '')}</span>`).join('')}
                             </div>
                             ${state.settings.letterhead_social ? `<div style="font-size:7pt;line-height:1.1;margin-top:.5mm;">${escHtml(state.settings.letterhead_social)}</div>` : ''}
@@ -1617,8 +1621,8 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                         <td style="width:27mm; vertical-align:middle;"></td>
                     </tr>
                 </table>
-                <div class="kop-line-thick"></div>
-                <div class="kop-line-thin"></div>
+                <div class="kop-line-thick" style="border-top-width:${Math.min(5,Math.max(1,Number(state.settings.letterhead_rule_thickness)||2))}px;margin-top:${Math.min(10,Math.max(0,Number(state.settings.letterhead_rule_gap)||1))}mm"></div>
+                <div class="kop-line-thin" style="margin-top:${Math.min(5,Math.max(0,Number(state.settings.letterhead_double_rule_gap)||.8))}mm"></div>
 
                 <div style="text-align:center; margin-bottom:18px;">
                     <div style="font-size:13pt; font-weight:bold; text-decoration:underline; text-transform:uppercase;">${escHtml(tpl.name)}</div>
@@ -1969,7 +1973,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                 <div><label class="text-xs font-semibold">Alamat / Keterangan</label><input id="lh-tagline" value="${escHtml(state.settings.letterhead_tagline||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div class="md:col-span-2 rounded-xl border p-3 space-y-3">
                                     <div class="font-semibold text-sm text-slate-800">Ukuran Kop Surat</div>
-                                    <p class="text-xs text-slate-500">Atur ukuran tulisan dan logo agar kop tetap sejajar serta tidak terpotong. Pengaturan diterapkan pada pratinjau dan hasil cetak/PDF.</p>
+                                    <p class="text-xs text-slate-500">Atur ukuran tulisan, logo, jarak antarbaris, jarak teks ke garis bawah, dan ketebalan garis agar kop tetap rapat, sejajar, serta tidak terpotong. Pengaturan diterapkan pada pratinjau dan hasil cetak/PDF.</p>
                                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                         <label class="text-xs font-semibold">Baris 1 (pt)<input id="lh-font1" type="number" min="6" max="30" step="0.5" value="${state.settings.letterhead_font1||13}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
                                         <label class="text-xs font-semibold">Baris 2 (pt)<input id="lh-font2" type="number" min="6" max="30" step="0.5" value="${state.settings.letterhead_font2||13}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
@@ -1978,6 +1982,10 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                         <label class="text-xs font-semibold">Kontak (pt)<input id="lh-contact-size" type="number" min="5" max="16" step="0.5" value="${state.settings.letterhead_contact_size||7.8}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
                                         <label class="text-xs font-semibold">Lebar logo (mm)<input id="lh-logo-width" type="number" min="10" max="25" value="${state.settings.letterhead_logo_width||24}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
                                         <label class="text-xs font-semibold">Tinggi logo (mm)<input id="lh-logo-height" type="number" min="10" max="45" value="${state.settings.letterhead_logo_height||29}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Jarak antarbaris kop (line-height)<input id="lh-line-height" type="number" min="0.8" max="1.8" step="0.05" value="${state.settings.letterhead_line_height||1.05}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Jarak teks ke garis (mm)<input id="lh-rule-gap" type="number" min="0" max="10" step="0.5" value="${state.settings.letterhead_rule_gap??1}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Jarak garis ganda (mm)<input id="lh-double-rule-gap" type="number" min="0" max="5" step="0.2" value="${state.settings.letterhead_double_rule_gap??0.8}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Ketebalan garis (px)<input id="lh-rule-thickness" type="number" min="1" max="5" value="${state.settings.letterhead_rule_thickness||2}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
                                     </div>
                                 </div>
                                 <div class="md:col-span-2 rounded-xl border p-3 space-y-3">
