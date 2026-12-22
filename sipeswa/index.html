@@ -1649,19 +1649,30 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.
                 </p>
 
-                <div style="width:100%; display:flex; justify-content:flex-end; margin-top:24px;">
-                    <div style="width:260px; text-align:center;">
-                        <div>${state.settings.village_name}, ${formatDateIndo(dateVal)}</div>
-                        <div style="margin-bottom:68px;">${escHtml(state.settings.head_title)},</div>
-                        <div style="font-weight:bold; text-decoration:underline;">${escHtml(state.settings.signer_name)}</div>
-                    </div>
-                </div>
-                ${includeCamat ? `<div style="width:100%;display:flex;justify-content:flex-start;margin-top:8mm;break-inside:avoid;"><div style="width:260px;text-align:center;"><div>Mengetahui,</div><div>CAMAT SINDANG</div><div style="height:24mm;"></div><div style="font-weight:bold;text-decoration:underline;">&nbsp;</div></div></div>` : ''}
+                <table style="width:100%;border-collapse:collapse;margin-top:18mm;table-layout:fixed;font-size:11pt;break-inside:avoid;page-break-inside:avoid;">
+                    <tr>
+                        <td style="width:50%;text-align:center;vertical-align:top;padding:0 4mm;">
+                            ${includeCamat ? `<div style="white-space:nowrap;">No. ........../.........../...........</div>
+                            <div style="margin-top:1mm;font-weight:normal;">CAMAT SINDANG</div>
+                            <div style="height:31mm;"></div>
+                            <div style="width:58%;border-top:1px solid #000;margin:0 auto;"></div>` : ``}
+                        </td>
+                        <td style="width:50%;text-align:center;vertical-align:top;padding:0 4mm;">
+                            <div>${state.settings.village_name}, ${formatDateIndo(dateVal)}</div>
+                            <div style="margin-top:1mm;">${escHtml(state.settings.head_title)},</div>
+                            <div style="height:31mm;"></div>
+                            <div style="font-weight:bold;text-decoration:underline;">${escHtml(state.settings.signer_name)}</div>
+                        </td>
+                    </tr>
+                </table>`
             `;
             requestAnimationFrame(fitLetterPreview);
         }
 
         async function saveOrIssueLetter(mode) {
+            if (window.__sipeswaSavingLetter) return showToast('Sedang memproses surat. Mohon tunggu.', 'warning');
+            window.__sipeswaSavingLetter = true;
+            try {
             if (!state.dbConnected || !state.supabase) return showToast('Database belum terhubung. Surat tidak dapat disimpan atau diterbitkan.', 'error');
             const tplId = parseInt(document.getElementById('cl-template').value, 10);
             const tpl = state.templates.find(t => Number(t.id) === tplId);
@@ -1726,6 +1737,9 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             } catch (err) {
                 showToast('Gagal menyimpan/menerbitkan surat: ' + (err?.message || err), 'error');
             }
+            } finally {
+                window.__sipeswaSavingLetter = false;
+            }
         }
 
         function getLetterPaperDimensions() {
@@ -1733,38 +1747,82 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             return paper === 'A4' ? { width: 210, height: 297, format: 'a4' } : { width: 215, height: 330, format: [215, 330] };
         }
 
-        function printLetterOnePage() {
-            const area = document.getElementById('print-area');
-            if (!area) return;
+        function createOnePageSheet() {
+            const sourceArea = document.getElementById('print-area');
             const paper = getLetterPaperDimensions();
-            let style = document.getElementById('sipeswa-print-page-style');
-            if (!style) { style = document.createElement('style'); style.id = 'sipeswa-print-page-style'; document.head.appendChild(style); }
-            style.textContent = `@media print { @page { size: ${paper.width}mm ${paper.height}mm; margin: 0; } }`;
-            area.classList.toggle('paper-a4', paper.format === 'a4');
-            area.classList.toggle('paper-f4', paper.format !== 'a4');
-            window.print();
+            const sheet = document.createElement('div');
+            sheet.style.cssText = `position:relative;width:${paper.width}mm;height:${paper.height}mm;overflow:hidden;background:#fff;box-sizing:border-box;`;
+            const content = document.createElement('div');
+            content.innerHTML = sourceArea.innerHTML;
+            content.className = sourceArea.className;
+            content.style.cssText = `position:absolute;left:0;top:0;width:${paper.width}mm;min-height:0;box-sizing:border-box;background:#fff;`;
+            sheet.appendChild(content);
+            const measureHost = document.createElement('div');
+            measureHost.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;width:' + paper.width + 'mm;';
+            measureHost.appendChild(sheet);
+            document.body.appendChild(measureHost);
+
+            // Ukur isi pada lebar kertas asli, lalu perkecil proporsional agar seluruh surat muat tepat satu halaman.
+            const naturalHeight = Math.max(content.scrollHeight, content.getBoundingClientRect().height);
+            const availableHeight = paper.height * 96 / 25.4;
+            const scale = Math.min(1, availableHeight / Math.max(1, naturalHeight));
+            content.style.transformOrigin = 'top left';
+            content.style.transform = `scale(${scale})`;
+            content.style.width = `${paper.width / scale}mm`;
+            content.style.height = `${naturalHeight}px`;
+            measureHost.remove();
+            return { sheet, paper, scale };
+        }
+
+        function printLetterOnePage() {
+            const { sheet, paper } = createOnePageSheet();
+            const popup = window.open('', '_blank', 'width=1000,height=800');
+            if (!popup) {
+                showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk SIPESWA lalu coba kembali.', 'warning');
+                return;
+            }
+            const style = `
+                @page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }
+                html,body { margin:0!important;padding:0!important;width:${paper.width}mm;height:${paper.height}mm;background:#fff; }
+                * { box-sizing:border-box; }
+                table { border-collapse:collapse; }
+                #sheet { width:${paper.width}mm;height:${paper.height}mm;overflow:hidden;position:relative; }
+                .official-paper { font-family:'Times New Roman',Times,serif!important;font-size:12pt;line-height:1.45;color:#000;background:#fff;margin:0;overflow-wrap:break-word; }
+                .paper-a4 { padding:18mm 20mm; } .paper-f4 { padding:18mm 20mm; }
+                .official-paper table { max-width:100%; } .official-paper td { overflow-wrap:anywhere; }
+                @media print { html,body,#sheet { width:${paper.width}mm;height:${paper.height}mm; } }
+            `;
+            popup.onload = () => { popup.focus(); popup.print(); popup.close(); };
+            popup.document.open();
+            popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Cetak Surat SIPESWA</title><style>${style}</style></head><body><div id="sheet">${sheet.innerHTML}</div></body></html>`);
+            popup.document.close();
         }
 
         async function downloadLetterPDF() {
             if (!state.lastIssuedNumber) return showToast('PDF resmi hanya dapat diunduh setelah surat berhasil diterbitkan dan memperoleh nomor dari database. Draft belum menjadi surat resmi.', 'warning');
-            const area = document.getElementById('print-area');
-            const name = (document.getElementById('cl-name')?.value || 'Surat').replace(/[^a-z0-9_-]+/gi, '_');
-            const paper = getLetterPaperDimensions();
+            let built;
             try {
-                const canvas = await html2pdf().set({
-                    margin: 0,
-                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }
-                }).from(area).toCanvas().get('canvas');
+                built = createOnePageSheet();
+                const canvas = await html2canvas(built.sheet, {
+                    scale: 2, useCORS: true, backgroundColor: '#ffffff',
+                    width: built.sheet.offsetWidth, height: built.sheet.offsetHeight,
+                    logging: false
+                });
                 const JsPDF = window.jspdf?.jsPDF || window.jsPDF;
                 if (!JsPDF) throw new Error('Mesin PDF tidak tersedia. Muat ulang halaman dan coba kembali.');
-                const pdf = new JsPDF({ orientation: 'portrait', unit: 'mm', format: paper.format, compress: true });
-                const fit = Math.min(paper.width / canvas.width, paper.height / canvas.height);
-                const w = canvas.width * fit, h = canvas.height * fit;
-                pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', (paper.width-w)/2, (paper.height-h)/2, w, h, undefined, 'FAST');
+                const pdf = new JsPDF({
+                    orientation: 'portrait', unit: 'mm',
+                    format: built.paper.format, compress: true
+                });
+                pdf.addImage(canvas.toDataURL('image/jpeg', 0.97), 'JPEG', 0, 0,
+                    built.paper.width, built.paper.height, undefined, 'FAST');
+                const name = (document.getElementById('cl-name')?.value || 'Surat').replace(/[^a-z0-9_-]+/gi, '_');
                 pdf.save(`SIPESWA_${name}.pdf`);
             } catch (err) {
                 showToast('Gagal membuat PDF: ' + (err?.message || err), 'error');
-            } finally { fitLetterPreview(); }
+            } finally {
+                fitLetterPreview();
+            }
         }
 
         // =========================================================================
