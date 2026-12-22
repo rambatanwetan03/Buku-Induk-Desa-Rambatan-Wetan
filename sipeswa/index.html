@@ -1685,6 +1685,16 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
 
             state.lastIssuedNumber = '';
             updateLetterPreview();
+            // Pastikan tabel arsip tersedia sebelum mencoba menyimpan atau menerbitkan surat.
+            const { error: lettersTableCheck } = await state.supabase.from('letters').select('id').limit(1);
+            if (lettersTableCheck) {
+                const msg = lettersTableCheck.message || String(lettersTableCheck);
+                if (/could not find the table.*public\.letters|relation .*letters.* does not exist|schema cache/i.test(msg)) {
+                    return showToast('Database belum memiliki tabel public.letters. Buat tabel arsip surat di Supabase SQL Editor terlebih dahulu; surat belum disimpan dan belum diterbitkan.', 'error');
+                }
+                return showToast('Tabel arsip surat tidak dapat diakses. Periksa izin/RLS Supabase: ' + msg, 'error');
+            }
+
             const payload = {
                 classification_code: tpl.classification_code, template_id: tpl.id,
                 letter_type_name: tpl.name,
@@ -1735,7 +1745,12 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 }
                 await loadAllData();
             } catch (err) {
-                showToast('Gagal menyimpan/menerbitkan surat: ' + (err?.message || err), 'error');
+                const msg = err?.message || String(err);
+                if (/could not find the table.*public\.letters|relation .*letters.* does not exist|schema cache/i.test(msg)) {
+                    showToast('Tabel public.letters belum tersedia di Supabase. Buat tabel arsip surat terlebih dahulu. Tidak ada surat yang berhasil disimpan.', 'error');
+                } else {
+                    showToast('Gagal menyimpan/menerbitkan surat: ' + msg, 'error');
+                }
             }
             } finally {
                 window.__sipeswaSavingLetter = false;
