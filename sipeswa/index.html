@@ -149,15 +149,6 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 <p id="sipeswa-login-error" class="hidden rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert"></p>
                 <button id="sipeswa-login-submit" type="submit" class="w-full rounded-xl bg-emerald-900 px-4 py-3 font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Masuk</button>
             </form>
-            <details class="mt-5 rounded-xl border border-slate-200 p-3">
-                <summary class="cursor-pointer text-xs font-semibold text-slate-600">Pengaturan koneksi Supabase (Admin)</summary>
-                <div class="mt-3 space-y-2">
-                    <input id="sipeswa-gate-url" type="url" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Project URL https://....supabase.co">
-                    <input id="sipeswa-gate-key" type="password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Anon / Publishable Key">
-                    <button type="button" onclick="saveGateSupabaseConfig()" class="w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Simpan Koneksi</button>
-                    <p class="text-[10px] leading-relaxed text-slate-500">Gunakan URL dan anon/publishable key dari proyek Buku Induk yang sama. Jangan masukkan service_role key.</p>
-                </div>
-            </details>
             <p class="mt-3 text-center text-[11px] leading-relaxed text-slate-500">Gunakan akun yang terdaftar pada Supabase Auth dan tabel <code>users_desa</code> di proyek Buku Induk yang sama.</p>
         </div>
     </div>
@@ -384,8 +375,8 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             authRole: null,
             authName: null,
             authReady: false,
-            dbUrl: localStorage.getItem('sipeswa_supabase_url') || localStorage.getItem('supabase_url') || '',
-            dbKey: localStorage.getItem('sipeswa_supabase_anon_key') || localStorage.getItem('supabase_key') || '',
+            dbUrl: 'https://chdoqiqflvpkjehzwiat.supabase.co',
+            dbKey: 'sb_publishable_wQqCZJ7Nlx7qQ9XznvgO9w_5tQaiZOC',
             settings: { ...DEFAULT_SETTINGS },
             residents: [],
             templates: [...FALLBACK_TEMPLATES],
@@ -534,32 +525,38 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
 
         async function loadSipeswaUserProfile(user) {
             if (!user?.id) throw new Error('Sesi login tidak memiliki identitas pengguna.');
+            // Profil akun mengikuti Buku Induk: users_desa.id harus sama dengan auth.users.id.
             const { data: profile, error } = await state.supabase
                 .from('users_desa')
-                .select('id,role,nama')
+                .select('*')
                 .eq('id', user.id)
                 .single();
-            if (error) throw new Error('Profil users_desa tidak ditemukan atau tidak dapat dibaca. Periksa RLS dan data akun.');
-            const role = String(profile?.role || '').toLowerCase();
+            if (error || !profile) {
+                throw new Error('Login Supabase berhasil, tetapi profil users_desa tidak ditemukan atau tidak dapat dibaca. Pastikan ID akun sama dengan users_desa.id dan RLS mengizinkan pengguna membaca profilnya.');
+            }
+            const role = String(profile.role || '').trim().toLowerCase();
             if (!['admin', 'operator'].includes(role)) {
-                throw new Error('Peran akun tidak dikenali. Hanya Admin dan Operator yang dapat masuk SIPESWA.');
+                throw new Error('Peran akun pada users_desa harus bernilai admin atau operator.');
             }
             state.authUser = user;
             state.authRole = role;
-            state.authName = profile.nama || user.email || 'Pengguna Desa';
+            state.authName = profile.nama || profile.name || profile.full_name || user.email || 'Pengguna Desa';
             return profile;
         }
 
         async function finishSipeswaLogin(user, showWelcome = false) {
             await loadSipeswaUserProfile(user);
-            const checks = await Promise.all([
-                state.supabase.from('village_settings').select('id').limit(1),
-                state.supabase.from('penduduk').select('id,nik,kk,nama,jk,tempat,tanggal,agama,pendidikan,pekerjaan,rt,rw,dusun,nohp,alamat').limit(1),
-                state.supabase.from('letter_templates').select('id').limit(1),
-                state.supabase.from('letters').select('id').limit(1)
-            ]);
-            const failed = checks.find(x => x.error);
-            if (failed) throw failed.error;
+
+            // Tabel penduduk saja yang wajib agar pengguna dapat masuk dan mengakses data warga.
+            // Tabel pengaturan/template/arsip tidak boleh menggagalkan autentikasi.
+            const { error: residentCheckError } = await state.supabase
+                .from('penduduk')
+                .select('id')
+                .limit(1);
+            if (residentCheckError) {
+                throw new Error('Akun terverifikasi, tetapi tabel public.penduduk belum dapat dibaca. Periksa tabel, struktur kolom, dan RLS: ' + residentCheckError.message);
+            }
+
             state.dbConnected = true;
             state.authReady = true;
             updateDbStatusUI(true, 'Supabase Terhubung • ' + (state.authRole === 'admin' ? 'Admin' : 'Operator'));
@@ -592,7 +589,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             if (!state.dbUrl || !state.dbKey) {
                 state.dbConnected = false;
                 updateDbStatusUI(false, 'Database Belum Terhubung');
-                showSipeswaLoginGate('Konfigurasi Supabase belum tersedia. Hubungkan proyek yang sama dengan Buku Induk.');
+                showSipeswaLoginGate('Koneksi otomatis ke database Buku Induk sedang disiapkan.');
                 return false;
             }
             try {
@@ -635,25 +632,6 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             }
         }
 
-        async function saveGateSupabaseConfig() {
-            const url = document.getElementById('sipeswa-gate-url').value.trim().replace(/\/$/, '');
-            const key = document.getElementById('sipeswa-gate-key').value.trim();
-            const status = document.getElementById('sipeswa-auth-status');
-            if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) || !key) {
-                status.textContent = 'Project URL atau anon/publishable key belum valid.';
-                return;
-            }
-            localStorage.setItem('sipeswa_supabase_url', url);
-            localStorage.setItem('sipeswa_supabase_anon_key', key);
-            localStorage.setItem('supabase_url', url);
-            localStorage.setItem('supabase_key', key);
-            state.dbUrl = url;
-            state.dbKey = key;
-            state.supabase = null;
-            state.authUser = null;
-            status.textContent = 'Memeriksa proyek Supabase...';
-            await initSupabase();
-        }
 
         async function handleSipeswaLogin(event) {
             event.preventDefault();
@@ -663,7 +641,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             const submit = document.getElementById('sipeswa-login-submit');
             errorBox.classList.add('hidden');
             if (!state.supabase) {
-                errorBox.textContent = 'Koneksi Supabase belum dikonfigurasi. Minta Admin mengatur URL dan publishable/anon key.';
+                errorBox.textContent = 'Koneksi otomatis ke Supabase belum berhasil. Muat ulang halaman dan periksa koneksi internet.';
                 errorBox.classList.remove('hidden');
                 return;
             }
@@ -775,26 +753,51 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
         async function loadAllData() {
             if (!state.dbConnected || !state.supabase) return;
             try {
-                const [setRes, resRes, tplRes, letRes] = await Promise.all([
-                    state.supabase.from('village_settings').select('*').eq('id', 1).single(),
-                    state.supabase.from('penduduk').select('*').order('nama', { ascending: true }),
+                // Sumber data utama SIPESWA adalah tabel penduduk milik Buku Induk.
+                const resRes = await state.supabase
+                    .from('penduduk')
+                    .select('*')
+                    .order('nama', { ascending: true });
+                if (resRes.error) throw resRes.error;
+                state.residents = (resRes.data || []).map(mapPendudukToSipeswa);
+
+                // Modul pendukung bersifat opsional. Ketiadaan tabel tidak memblokir login.
+                const [setRes, tplRes, letRes] = await Promise.all([
+                    state.supabase.from('village_settings').select('*').eq('id', 1).maybeSingle(),
                     state.supabase.from('letter_templates').select('*').order('id', { ascending: true }),
                     state.supabase.from('letters').select('*').order('created_at', { ascending: false })
                 ]);
-                const failed = [setRes, resRes, tplRes, letRes].find(x => x.error);
-                if (failed) throw failed.error;
-                if (setRes.data) {
-                    state.settings = { ...DEFAULT_SETTINGS, ...setRes.data };
-                    const localBranding = localStorage.getItem('sipeswa_branding');
-                    if (localBranding) { try { state.settings = { ...state.settings, ...JSON.parse(localBranding) }; } catch(e) {} }
-                    applyTheme(localStorage.getItem('sipeswa_theme') || state.settings.theme_name || 'sky', localStorage.getItem('sipeswa_gradient') || state.settings.gradient_mode || 'gradient');
-                    document.getElementById('header-kuwu').textContent = `Kuwu: ${state.settings.head_name}`;
+
+                state.settings = { ...DEFAULT_SETTINGS };
+                if (!setRes.error && setRes.data) state.settings = { ...state.settings, ...setRes.data };
+                const localBranding = localStorage.getItem('sipeswa_branding');
+                if (localBranding) {
+                    try { state.settings = { ...state.settings, ...JSON.parse(localBranding) }; } catch(e) {}
                 }
-                state.residents = (resRes.data || []).map(mapPendudukToSipeswa);
-                if (tplRes.data && tplRes.data.length > 0) state.templates = tplRes.data;
-                if (letRes.data) state.letters = letRes.data;
+                applyTheme(
+                    localStorage.getItem('sipeswa_theme') || state.settings.theme_name || 'sky',
+                    localStorage.getItem('sipeswa_gradient') || state.settings.gradient_mode || 'gradient'
+                );
+                const kuwuLabel = document.getElementById('header-kuwu');
+                if (kuwuLabel) kuwuLabel.textContent = `Kuwu: ${state.settings.head_name || DEFAULT_SETTINGS.head_name}`;
+
+                if (!tplRes.error && Array.isArray(tplRes.data) && tplRes.data.length) {
+                    state.templates = tplRes.data;
+                } else if (!Array.isArray(state.templates) || !state.templates.length) {
+                    state.templates = [...FALLBACK_TEMPLATES];
+                }
+                state.letters = (!letRes.error && Array.isArray(letRes.data)) ? letRes.data : [];
+
+                const missing = [];
+                if (setRes.error) missing.push('village_settings');
+                if (tplRes.error) missing.push('letter_templates');
+                if (letRes.error) missing.push('letters');
+                if (missing.length) {
+                    showToast('Login dan data warga aktif. Modul surat belum lengkap; tabel yang perlu disiapkan: ' + missing.join(', ') + '.', 'warning');
+                }
             } catch (err) {
-                showToast('Gagal memuat sebagian data: ' + err.message, 'error');
+                showToast('Gagal memuat data penduduk: ' + (err.message || err), 'error');
+                throw err;
             }
         }
 
@@ -1675,21 +1678,6 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             el.innerHTML = `
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                        <h3 class="font-bold text-pemdes-900 text-lg flex items-center gap-2"><i data-lucide="database" class="w-5 h-5"></i> Koneksi Supabase PostgreSQL</h3>
-                        <p class="text-xs text-slate-500">Gunakan <strong>Project URL</strong> dan <strong>Anon/Publishable Key</strong>. Jangan pernah menaruh <code>service_role</code> key di frontend.</p>
-                        <div class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"><strong>Keamanan:</strong> SIPESWA memakai Supabase Auth dan profil <code>users_desa</code> dari proyek Buku Induk yang sama. RLS database tetap wajib; pembatasan menu pada aplikasi bukan pengganti policy database.</div>
-                        <div>
-                            <label class="text-xs font-semibold">Supabase Project URL</label>
-                            <input id="set-sb-url" value="${state.dbUrl}" placeholder="https://xxxxx.supabase.co" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm font-mono">
-                        </div>
-                        <div>
-                            <label class="text-xs font-semibold">Supabase Anon Key</label>
-                            <input id="set-sb-key" value="${state.dbKey}" type="password" placeholder="eyJhbGciOi..." class="w-full mt-1 px-3 py-2 border rounded-xl text-sm font-mono">
-                        </div>
-                        <button onclick="saveSupabaseConfig()" class="px-5 py-2.5 rounded-xl bg-pemdes-900 text-white font-bold text-sm hover:bg-pemdes-800">Simpan & Uji Koneksi</button>
-                    </div>
-
-                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <h3 class="font-bold text-pemdes-900 text-lg flex items-center gap-2"><i data-lucide="building-2" class="w-5 h-5"></i> Identitas Desa & Pejabat</h3>
                         <div class="grid grid-cols-2 gap-3 text-sm">
                             <div><label class="text-xs font-semibold">Nama Kuwu / Kepala Desa</label><input id="set-kuwu" value="${state.settings.head_name}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
@@ -1740,19 +1728,6 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             renderLetterheadPreview();
         }
 
-        async function saveSupabaseConfig() {
-            state.dbUrl = document.getElementById('set-sb-url').value.trim();
-            state.dbKey = document.getElementById('set-sb-key').value.trim();
-            localStorage.setItem('sipeswa_supabase_url', state.dbUrl);
-            localStorage.setItem('sipeswa_supabase_anon_key', state.dbKey);
-            localStorage.setItem('supabase_url', state.dbUrl);
-            localStorage.setItem('supabase_key', state.dbKey);
-            const ok = await initSupabase();
-            if (ok) {
-                showToast('Koneksi Supabase berhasil dan data telah disinkronkan!', 'success');
-                navigate('dashboard');
-            }
-        }
 
         async function saveVillageSettings() {
             const payload = {
@@ -1780,10 +1755,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
             });
             document.getElementById('sipeswa-login-form')?.addEventListener('submit', handleSipeswaLogin);
-            const gateUrl = document.getElementById('sipeswa-gate-url');
-            const gateKey = document.getElementById('sipeswa-gate-key');
-            if (gateUrl) gateUrl.value = state.dbUrl || '';
-            if (gateKey) gateKey.value = state.dbKey || '';
+            // Koneksi Supabase sudah ditetapkan untuk proyek Buku Induk.
             await initSupabase();
             if (state.authUser) navigate('dashboard');
         });
