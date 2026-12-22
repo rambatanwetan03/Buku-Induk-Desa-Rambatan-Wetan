@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIPESWA - Sistem Pelayanan Surat Warga Desa | Rambatan Wetan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Times New Roman fallback for print -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (Excel Import/Export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- html2pdf.js (PDF Generation) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        pemdes: {
+                            950: '#042619',
+                            900: '#063B27',
+                            800: '#0B4F35',
+                            700: '#0F6B48',
+                            600: '#15875B',
+                            100: '#E6F4EE',
+                            50: '#F2F9F6'
+                        },
+                        gold: {
+                            500: '#C59B27',
+                            600: '#A6801B',
+                            400: '#D9B44A',
+                            100: '#FBF5E4'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Styling khusus dokumen cetak resmi */
+        .official-paper {
+            font-family: 'Times New Roman', Times, serif !important;
+            font-size: 12pt;
+            line-height: 1.5;
+            color: #000000;
+            background: #ffffff;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+        .paper-a4 { width: 210mm; min-height: 297mm; padding: 18mm 20mm; }
+        .paper-f4 { width: 215mm; min-height: 330mm; padding: 18mm 20mm; }
+        .kop-line-thick { border-top: 3px solid #000; margin-top: 4px; }
+        .kop-line-thin { border-top: 1px solid #000; margin-top: 2px; margin-bottom: 14px; }
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; margin: 0 !important; }
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+
+        /* Tema aplikasi: dapat dipilih melalui Pengaturan */
+        :root { --app-primary:#38bdf8; --app-primary-dark:#0284c7; --app-primary-soft:#e0f2fe; --app-primary-deep:#075985; --app-accent:#f0f9ff; }
+        body.theme-sky { --app-primary:#38bdf8; --app-primary-dark:#0284c7; --app-primary-soft:#e0f2fe; --app-primary-deep:#075985; --app-accent:#f0f9ff; }
+        body.theme-blue { --app-primary:#3b82f6; --app-primary-dark:#1d4ed8; --app-primary-soft:#dbeafe; --app-primary-deep:#1e40af; --app-accent:#eff6ff; }
+        body.theme-indigo { --app-primary:#818cf8; --app-primary-dark:#4f46e5; --app-primary-soft:#e0e7ff; --app-primary-deep:#3730a3; --app-accent:#eef2ff; }
+        body.theme-purple { --app-primary:#a78bfa; --app-primary-dark:#7c3aed; --app-primary-soft:#ede9fe; --app-primary-deep:#5b21b6; --app-accent:#f5f3ff; }
+        body.theme-rose { --app-primary:#fb7185; --app-primary-dark:#e11d48; --app-primary-soft:#ffe4e6; --app-primary-deep:#9f1239; --app-accent:#fff1f2; }
+        body.theme-slate { --app-primary:#94a3b8; --app-primary-dark:#475569; --app-primary-soft:#e2e8f0; --app-primary-deep:#334155; --app-accent:#f8fafc; }
+        body[class*="theme-"] .bg-pemdes-950 { background-color:var(--app-primary-deep)!important; }
+        body[class*="theme-"] .bg-pemdes-900 { background-color:var(--app-primary-dark)!important; }
+        body[class*="theme-"] .bg-pemdes-800 { background-color:var(--app-primary-dark)!important; }
+        body[class*="theme-"] .bg-pemdes-700 { background-color:var(--app-primary)!important; }
+        body[class*="theme-"] .bg-pemdes-100 { background-color:var(--app-primary-soft)!important; }
+        body[class*="theme-"] .bg-pemdes-50 { background-color:var(--app-accent)!important; }
+        body[class*="theme-"] .text-pemdes-950, body[class*="theme-"] .text-pemdes-900 { color:var(--app-primary-deep)!important; }
+        body[class*="theme-"] .text-pemdes-800, body[class*="theme-"] .text-pemdes-700 { color:var(--app-primary-dark)!important; }
+        body[class*="theme-"] .border-pemdes-900 { border-color:var(--app-primary-dark)!important; }
+        body[class*="theme-"] .bg-gold-500 { background-color:var(--app-primary)!important; color:white!important; }
+        body[class*="theme-"] .bg-gold-400 { background-color:var(--app-primary-soft)!important; color:var(--app-primary-deep)!important; }
+        body[class*="theme-"] .text-gold-400, body[class*="theme-"] .text-gold-500 { color:var(--app-primary-soft)!important; }
+        .theme-preview { height:28px; border-radius:8px; border:1px solid #cbd5e1; }
+        .letterhead-preview { background:#fff; color:#111; border:1px solid #cbd5e1; padding:18px; font-family:'Times New Roman',serif; }
+        .letterhead-preview .lh-title { font-size:19px; line-height:1.15; font-weight:bold; text-align:center; }
+        .letterhead-preview .lh-sub { font-size:13px; text-align:center; font-style:italic; }
+        .letterhead-preview .lh-contact { font-size:11px; text-align:center; margin-top:6px; }
+        .letterhead-preview .lh-rule { border-top:3px solid #111; border-bottom:1px solid #111; height:5px; margin-top:8px; }
+\n
+/* Sinkronisasi aksen hijau dengan tema aktif */
+body[class*="theme-"] #sidebar { background:var(--app-primary-dark)!important; }
+body[class*="theme-"] #sidebar .text-emerald-300\/70,
+body[class*="theme-"] #sidebar .text-emerald-200\/70 { color:var(--app-primary-soft)!important; opacity:.88; }
+body[class*="theme-"] #sidebar .text-emerald-100 { color:#fff!important; opacity:.92; }
+body[class*="theme-"] #sidebar .bg-gold-500 { background:var(--app-primary)!important; color:#fff!important; }
+body[class*="theme-"] #sidebar .bg-gradient-to-br.from-gold-400 { background:linear-gradient(135deg,var(--app-primary),var(--app-primary-deep))!important; }
+body[class*="theme-"] .bg-emerald-50 { background:var(--app-primary-soft)!important; }
+body[class*="theme-"] .text-emerald-700 { color:var(--app-primary-dark)!important; }
+body[class*="theme-"] .text-emerald-800 { color:var(--app-primary-deep)!important; }
+body[class*="theme-"] .border-emerald-500 { border-color:var(--app-primary)!important; }
+body[class*="theme-"] .text-emerald-100 { color:var(--app-primary-soft)!important; }
+body[class*="theme-"] .text-emerald-200 { color:var(--app-primary-soft)!important; }
+body[class*="theme-"] .text-emerald-300 { color:var(--app-primary)!important; }
+body[class*="theme-"] .from-pemdes-900 { --tw-gradient-from:var(--app-primary-deep) var(--tw-gradient-from-position)!important; }
+body[class*="theme-"] .via-pemdes-800 { --tw-gradient-stops:var(--tw-gradient-from),var(--app-primary-dark) var(--tw-gradient-via-position),var(--tw-gradient-to)!important; }
+body[class*="theme-"] .to-pemdes-700 { --tw-gradient-to:var(--app-primary) var(--tw-gradient-to-position)!important; }
+body[class*="theme-"] .bg-gradient-to-r.from-pemdes-900 { background-image:linear-gradient(to right,var(--app-primary-deep),var(--app-primary-dark),var(--app-primary))!important; }
+body.theme-gradient #sidebar { background-image:linear-gradient(160deg,var(--app-primary-deep),var(--app-primary-dark) 52%,var(--app-primary))!important; }
+body.theme-gradient .bg-gradient-to-r.from-pemdes-900 { background-image:linear-gradient(110deg,var(--app-primary-deep),var(--app-primary-dark) 55%,var(--app-primary))!important; }
+body.theme-gradient #sidebar .bg-gradient-to-br.from-gold-400 { background-image:linear-gradient(135deg,var(--app-primary),#ffffff)!important; }
+body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { background-image:linear-gradient(145deg,var(--app-primary-deep),var(--app-primary-dark))!important; }
+
+    </style>
+</head>
+<body class="theme-sky bg-slate-100 text-slate-800 antialiased overflow-x-hidden">
+    <!-- GERBANG LOGIN: autentikasi Supabase yang sama dengan Buku Induk -->
+    <div id="sipeswa-login-gate" class="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/95 p-4">
+        <div class="w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl">
+            <div class="mb-6 text-center">
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-900 text-white">
+                    <i data-lucide="landmark" class="h-7 w-7"></i>
+                </div>
+                <h2 class="text-2xl font-extrabold text-slate-900">Login SIPESWA</h2>
+                <p class="mt-1 text-sm text-slate-500">Pemerintah Desa Rambatan wEtan</p>
+                <p id="sipeswa-auth-status" class="mt-3 text-xs text-slate-500">Memeriksa koneksi autentikasi...</p>
+            </div>
+            <form id="sipeswa-login-form" class="space-y-4">
+                <div>
+                    <label for="sipeswa-login-email" class="mb-1 block text-sm font-semibold text-slate-700">Email akun Buku Induk</label>
+                    <input id="sipeswa-login-email" type="email" autocomplete="username" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" placeholder="nama@desa.id">
+                </div>
+                <div>
+                    <label for="sipeswa-login-password" class="mb-1 block text-sm font-semibold text-slate-700">Password</label>
+                    <input id="sipeswa-login-password" type="password" autocomplete="current-password" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" placeholder="Masukkan password">
+                </div>
+                <p id="sipeswa-login-error" class="hidden rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert"></p>
+                <button id="sipeswa-login-submit" type="submit" class="w-full rounded-xl bg-emerald-900 px-4 py-3 font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Masuk</button>
+            </form>
+            <details class="mt-5 rounded-xl border border-slate-200 p-3">
+                <summary class="cursor-pointer text-xs font-semibold text-slate-600">Pengaturan koneksi Supabase (Admin)</summary>
+                <div class="mt-3 space-y-2">
+                    <input id="sipeswa-gate-url" type="url" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Project URL https://....supabase.co">
+                    <input id="sipeswa-gate-key" type="password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Anon / Publishable Key">
+                    <button type="button" onclick="saveGateSupabaseConfig()" class="w-full rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">Simpan Koneksi</button>
+                    <p class="text-[10px] leading-relaxed text-slate-500">Gunakan URL dan anon/publishable key dari proyek Buku Induk yang sama. Jangan masukkan service_role key.</p>
+                </div>
+            </details>
+            <p class="mt-3 text-center text-[11px] leading-relaxed text-slate-500">Gunakan akun yang terdaftar pada Supabase Auth dan tabel <code>users_desa</code> di proyek Buku Induk yang sama.</p>
+        </div>
+    </div>
+
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Custom Modal Container -->
+    <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="modal-box" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-pemdes-900 text-white">
+                <h3 id="modal-title" class="font-bold text-lg">Judul Modal</h3>
+                <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-white/10 transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="modal-body" class="p-6 overflow-y-auto flex-1"></div>
+            <div id="modal-footer" class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2"></div>
+        </div>
+    </div>
+
+    <div class="flex min-h-screen">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-pemdes-900 text-white flex flex-col shadow-xl transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <!-- Brand Header -->
+            <div class="p-5 border-b border-white/10 flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center shadow-lg shrink-0">
+                    <i data-lucide="landmark" class="w-6 h-6 text-pemdes-950"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="font-extrabold text-lg tracking-wide text-white leading-tight">SIPESWA</h1>
+                    <p class="text-[11px] text-gold-400 font-medium truncate">Desa Rambatan Wetan</p>
+                </div>
+            </div>
+
+            <!-- Navigation Menu -->
+            <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+                <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/70">Menu Utama</p>
+                <button data-nav="dashboard" onclick="navigate('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+                </button>
+                <button data-nav="residents" onclick="navigate('residents')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="users" class="w-4 h-4"></i> Data Warga
+                </button>
+                <button data-nav="create-letter" onclick="navigate('create-letter')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="file-plus-2" class="w-4 h-4"></i> Buat Surat Baru
+                </button>
+                <button data-nav="catalog" onclick="navigate('catalog')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="book-open" class="w-4 h-4"></i> Katalog Surat
+                </button>
+
+                <p class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/70">Arsip & Pelaporan</p>
+                <button data-nav="archive" onclick="navigate('archive')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="archive" class="w-4 h-4"></i> Arsip Surat
+                </button>
+                <button data-nav="register" onclick="navigate('register')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="book-marked" class="w-4 h-4"></i> Buku Register
+                </button>
+                <button data-nav="reports" onclick="navigate('reports')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Laporan
+                </button>
+
+                <p class="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300/70">Sistem</p>
+                <button data-nav="settings" onclick="navigate('settings')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+                    <i data-lucide="settings" class="w-4 h-4"></i> Pengaturan
+                </button>
+            </nav>
+
+            <!-- Database Status Footer -->
+            <div class="p-4 border-t border-white/10 bg-pemdes-950/60">
+                <div class="flex items-center gap-2.5">
+                    <span id="db-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                    <div class="min-w-0 flex-1">
+                        <p id="db-status-label" class="text-xs font-semibold text-white truncate">Database Belum Terhubung</p>
+                        <p class="text-[10px] text-emerald-200/70 truncate">Konfigurasi di menu Pengaturan</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Top Header -->
+            <header class="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <h2 id="header-title" class="text-base sm:text-lg font-bold text-pemdes-900 truncate">Dashboard Utama</h2>
+                        <p class="text-[11px] sm:text-xs text-slate-500 truncate">Pemerintah Desa Rambatan Wetan, Kec. Sindang, Kab. Indramayu, Jawa Barat</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                    <button onclick="handleSipeswaLogout()" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Keluar</button>
+                    <div class="hidden sm:block text-right">
+                        <p class="text-xs font-bold text-pemdes-900" id="header-kuwu">Kuwu: TARJUKI</p>
+                        <p class="text-[11px] text-slate-500" id="header-date"></p>
+                    </div>
+                    <button onclick="navigate('create-letter')" class="inline-flex items-center gap-2 bg-pemdes-900 hover:bg-pemdes-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Buat Surat</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Connection Banner (if Supabase not connected) -->
+            <div id="db-warning-banner" class="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="database-zap" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                    <span><strong>Perhatian:</strong> Koneksi database <strong>Supabase PostgreSQL</strong> belum dikonfigurasi. Aplikasi tidak akan menyimpan data warga/surat ke localStorage atau menampilkan data fiktif.</span>
+                </div>
+                <button onclick="navigate('settings')" class="font-bold underline text-amber-900 hover:text-amber-700">Atur Koneksi Supabase &rarr;</button>
+            </div>
+
+            <!-- Page Views Container -->
+            <main id="app-content" class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto"></main>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // KONFIGURASI DEFAULT & STATE GLOBAL (TANPA DATA FIKTIF)
+        // =========================================================================
+        const DEFAULT_SETTINGS = {
+            village_name: 'Rambatan Wetan',
+            subdistrict: 'Sindang',
+            regency: 'Indramayu',
+            province: 'Jawa Barat',
+            office_address: 'Jalan Raya Pintu Air No. 97 KM 5, Kecamatan Sindang, Kabupaten Indramayu, Jawa Barat',
+            head_title: 'Kuwu Desa Rambatan Wetan',
+            head_name: 'TARJUKI',
+            signer_name: 'TARJUKI',
+            paper_size: 'F4',
+            logo_url: '',
+            letterhead_subtitle: 'PEMERINTAH KABUPATEN INDRAMAYU - KECAMATAN SINDANG',
+            enable_qr: true,
+            letterhead_line1: 'PEMERINTAH KABUPATEN INDRAMAYU',
+            letterhead_line2: 'KECAMATAN SINDANG',
+            letterhead_line3: 'DESA RAMBATAN WETAN',
+            letterhead_tagline: 'Jln. Pintu Air No.97 Km 5 Rambatan Wetan Kec. Sindang, Kab. Indramayu Kode Pos 45251',
+            letterhead_social: 'Pemdes Rambatan Wetan  |  Rambatanwetan03@gmail.com  |  08981455222  |  Rambatanwetan.desa.id',
+            letterhead_logo: '',
+            theme_name: 'sky'
+        };
+
+        const CLASSIFICATION_CODES = [
+            { code: '100.01', label: 'Surat Umum' },
+            { code: '100.02', label: 'Undangan' },
+            { code: '100.03', label: 'Edaran' },
+            { code: '100.04', label: 'Nota Dinas' },
+            { code: '100.05', label: 'Keterangan' },
+            { code: '100.06', label: 'Pernyataan' },
+            { code: '100.07', label: 'Pengantar' },
+            { code: '100.08', label: 'Rekomendasi Umum' },
+            { code: '100.09', label: 'Kuasa' },
+            { code: '100.10', label: 'Permohonan' },
+            { code: '100.11', label: 'Jawaban' },
+            { code: '471.01', label: 'KTP' },
+            { code: '472.01', label: 'KK' },
+            { code: '472.02', label: 'Perubahan KK' },
+            { code: '474.01', label: 'Kelahiran' },
+            { code: '475.01', label: 'Kematian' },
+            { code: '476.01', label: 'Domisili' },
+            { code: '477.01', label: 'SKTM' },
+            { code: '477.02', label: 'Sekolah' },
+            { code: '477.03', label: 'Berobat' },
+            { code: '478.01', label: 'Usaha' },
+            { code: '479.05', label: 'Ahli Waris' }
+        ];
+
+        const CATEGORIES = [
+            { id: 'A', name: 'KEPENDUDUKAN' },
+            { id: 'B', name: 'KETERANGAN PRIBADI DAN KELUARGA' },
+            { id: 'C', name: 'SOSIAL DAN KESEJAHTERAAN' },
+            { id: 'D', name: 'USAHA DAN PEKERJAAN' },
+            { id: 'E', name: 'PERTANAHAN' },
+            { id: 'F', name: 'KEPERLUAN LAINNYA' }
+        ];
+
+        // Katalog 32 jenis surat (fallback referensi UI jika Supabase belum terhubung)
+        const FALLBACK_TEMPLATES = [
+            { id: 1, category_id: 'A', name: 'Surat Pengantar KTP-el', classification_code: '471.01', requirements: 'Fotokopi KK, Pengantar RT/RW, Pas Foto', body_template: 'Adalah benar penduduk Desa Rambatan Wetan yang bermaksud mengajukan permohonan penerbitan/perekaman KTP-el.' },
+            { id: 2, category_id: 'A', name: 'Surat Pengantar KK', classification_code: '472.01', requirements: 'Pengantar RT/RW, Buku Nikah (jika baru), KK lama', body_template: 'Adalah benar penduduk Desa Rambatan Wetan yang mengajukan permohonan pembuatan Kartu Keluarga (KK) baru.' },
+            { id: 3, category_id: 'A', name: 'Surat Pengantar Perubahan KK', classification_code: '472.02', requirements: 'KK Asli, Dokumen pendukung perubahan', body_template: 'Adalah benar penduduk Desa Rambatan Wetan yang mengajukan permohonan perubahan data pada Kartu Keluarga (KK).' },
+            { id: 4, category_id: 'A', name: 'Surat Keterangan Domisili', classification_code: '476.01', requirements: 'Fotokopi KTP, Fotokopi KK, Pengantar RT/RW', body_template: 'Adalah benar berdomisili/bertempat tinggal di alamat tersebut di atas dalam wilayah Desa Rambatan Wetan, Kecamatan Sindang, Kabupaten Indramayu.' },
+            { id: 5, category_id: 'A', name: 'Surat Keterangan Pindah', classification_code: '100.05', requirements: 'KTP Asli, KK Asli, Alamat tujuan pindah', body_template: 'Dengan ini diterangkan bahwa nama tersebut di atas bermaksud mengajukan permohonan pindah tempat tinggal sesuai data tujuan.' },
+            { id: 6, category_id: 'A', name: 'Surat Keterangan Datang', classification_code: '100.05', requirements: 'SKPWNI dari daerah asal, KTP, KK', body_template: 'Dengan ini diterangkan bahwa nama tersebut di atas benar telah datang dan melapor untuk berdomisili di Desa Rambatan Wetan.' },
+            { id: 7, category_id: 'A', name: 'Surat Keterangan Beda Nama', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, dokumen beda nama', body_template: 'Dengan ini menerangkan bahwa terdapat perbedaan penulisan nama pada dokumen administrasi milik yang bersangkutan, dan keduanya adalah orang yang sama.' },
+            { id: 8, category_id: 'A', name: 'Surat Keterangan Beda Tanggal Lahir', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, dokumen beda tanggal lahir', body_template: 'Dengan ini menerangkan bahwa terdapat perbedaan pencatatan tanggal lahir pada dokumen administrasi milik yang bersangkutan, dan keduanya adalah orang yang sama.' },
+            { id: 9, category_id: 'B', name: 'Surat Keterangan Kelahiran', classification_code: '474.01', requirements: 'Surat Lahir Bidan/RS, KTP Ortu, KK, Buku Nikah', body_template: 'Dengan ini menerangkan bahwa telah lahir seorang anak dengan identitas tersebut di atas di wilayah Desa Rambatan Wetan.' },
+            { id: 10, category_id: 'B', name: 'Surat Keterangan Kematian', classification_code: '475.01', requirements: 'KTP Almarhum/ah, KK, Keterangan RS/Keluarga', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas telah meninggal dunia sesuai keterangan yang tercatat di Pemerintah Desa.' },
+            { id: 11, category_id: 'B', name: 'Surat Keterangan Belum Menikah', classification_code: '100.05', requirements: 'Fotokopi KTP, Fotokopi KK, Pengantar RT/RW', body_template: 'Dengan ini menerangkan bahwa menurut sepengetahuan kami dan data yang ada, yang bersangkutan hingga surat ini dibuat berstatus belum pernah menikah.' },
+            { id: 12, category_id: 'B', name: 'Surat Keterangan Janda/Duda', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, Akta Cerai/Kematian', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas benar berstatus Janda/Duda sesuai dokumen pendukung yang sah.' },
+            { id: 13, category_id: 'B', name: 'Surat Keterangan Penghasilan', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, Pernyataan Penghasilan', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas memiliki penghasilan rata-rata per bulan sesuai pernyataan dan keadaan sebenarnya.' },
+            { id: 14, category_id: 'B', name: 'Surat Keterangan Ahli Waris', classification_code: '479.05', requirements: 'KTP & KK ahli waris, Surat Kematian pewaris', body_template: 'Dengan ini menerangkan susunan ahli waris yang sah dari almarhum/almarhumah sebagaimana tercantum pada surat ini.' },
+            { id: 15, category_id: 'C', name: 'Surat Keterangan Tidak Mampu (SKTM)', classification_code: '477.01', requirements: 'Fotokopi KTP, Fotokopi KK, Pengantar RT/RW', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas benar termasuk keluarga kurang mampu (prasejahtera) di Desa Rambatan Wetan.' },
+            { id: 16, category_id: 'C', name: 'Surat Pengantar Berobat', classification_code: '477.03', requirements: 'Fotokopi KTP, Fotokopi KK, Kartu BPJS/KIS', body_template: 'Dengan ini memberikan pengantar kepada nama tersebut di atas untuk mendapatkan pelayanan kesehatan/pengobatan pada fasilitas kesehatan terkait.' },
+            { id: 17, category_id: 'C', name: 'Surat Keterangan Pendidikan', classification_code: '477.02', requirements: 'Fotokopi KTP, KK, Kartu Pelajar/Mahasiswa', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas merupakan penduduk Desa Rambatan Wetan untuk keperluan administrasi pendidikan/beasiswa.' },
+            { id: 18, category_id: 'C', name: 'Surat Keterangan Kondisi Ekonomi', classification_code: '100.05', requirements: 'Fotokopi KTP, Fotokopi KK, Pengantar RT/RW', body_template: 'Dengan ini menerangkan kondisi sosial ekonomi keluarga nama tersebut di atas sesuai dengan fakta di lapangan.' },
+            { id: 19, category_id: 'C', name: 'Surat Pengantar Pengajuan Bantuan Sosial', classification_code: '100.07', requirements: 'Fotokopi KTP, KK, Foto Rumah', body_template: 'Dengan ini mengajukan nama tersebut di atas sebagai calon penerima bantuan sosial sesuai ketentuan yang berlaku.' },
+            { id: 20, category_id: 'D', name: 'Surat Keterangan Usaha', classification_code: '478.01', requirements: 'Fotokopi KTP, Fotokopi KK, Pengantar RT/RW', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas benar memiliki dan menjalankan usaha di wilayah Desa Rambatan Wetan.' },
+            { id: 21, category_id: 'D', name: 'Surat Keterangan Pekerjaan', classification_code: '100.05', requirements: 'Fotokopi KTP, Fotokopi KK', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas benar bekerja sesuai profesi yang tercantum.' },
+            { id: 22, category_id: 'D', name: 'Surat Keterangan Penghasilan Usaha', classification_code: '478.01', requirements: 'Fotokopi KTP, KK, Keterangan jenis usaha', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas memperoleh penghasilan dari kegiatan usaha yang dijalankan.' },
+            { id: 23, category_id: 'D', name: 'Surat Keterangan Tempat Usaha', classification_code: '478.01', requirements: 'Fotokopi KTP, KK, Bukti tempat usaha', body_template: 'Dengan ini menerangkan bahwa tempat usaha milik nama tersebut di atas benar berlokasi di wilayah Desa Rambatan Wetan.' },
+            { id: 24, category_id: 'E', name: 'Surat Keterangan Penguasaan Tanah', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, SPPT PBB, Bukti perolehan', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas benar menguasai sebidang tanah di wilayah Desa Rambatan Wetan.' },
+            { id: 25, category_id: 'E', name: 'Surat Keterangan Riwayat Tanah', classification_code: '100.05', requirements: 'Fotokopi KTP, Letter C/Persil, SPPT PBB', body_template: 'Dengan ini menerangkan riwayat kepemilikan/penguasaan tanah berdasarkan catatan Buku C Desa Rambatan Wetan.' },
+            { id: 26, category_id: 'E', name: 'Surat Keterangan Tidak Sengketa', classification_code: '100.05', requirements: 'Fotokopi KTP, Bukti tanah, Saksi batas', body_template: 'Dengan ini menerangkan bahwa bidang tanah tersebut di atas dalam keadaan tidak sedang dalam sengketa dengan pihak mana pun.' },
+            { id: 27, category_id: 'E', name: 'Surat Keterangan Pengantar PBB', classification_code: '100.07', requirements: 'Fotokopi KTP, KK, SPPT PBB sebelumnya', body_template: 'Dengan ini memberikan pengantar pengurusan administrasi Pajak Bumi dan Bangunan (PBB) atas nama wajib pajak tersebut di atas.' },
+            { id: 28, category_id: 'F', name: 'Surat Keterangan Kehilangan', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, Rincian kehilangan', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas telah melaporkan kehilangan barang/dokumen sesuai keterangan yang disampaikan.' },
+            { id: 29, category_id: 'F', name: 'Surat Pengantar Nikah', classification_code: '100.07', requirements: 'Fotokopi KTP, KK, Akta Lahir, Ijazah, Pas Foto', body_template: 'Dengan ini memberikan pengantar administrasi pencatatan perkawinan ke KUA Kecamatan Sindang.' },
+            { id: 30, category_id: 'F', name: 'Surat Pengantar Keramaian', classification_code: '100.07', requirements: 'Fotokopi KTP penanggung jawab, Jadwal acara', body_template: 'Dengan ini memberikan pengantar permohonan izin keramaian kepada pihak Kepolisian Sektor Sindang.' },
+            { id: 31, category_id: 'F', name: 'Surat Keterangan Keperluan Bank', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, Dokumen Bank', body_template: 'Dengan ini menerangkan bahwa nama tersebut di atas adalah benar penduduk Desa Rambatan Wetan untuk keperluan administrasi perbankan.' },
+            { id: 32, category_id: 'F', name: 'Surat Keterangan Lain-lain', classification_code: '100.05', requirements: 'Fotokopi KTP, KK, Dokumen pendukung', body_template: 'Dengan ini menerangkan keperluan administrasi warga sebagaimana diuraikan pada bagian isi surat ini.' }
+        ];
+
+        const state = {
+            currentPage: 'dashboard',
+            supabase: null,
+            dbConnected: false,
+            authUser: null,
+            authRole: null,
+            authName: null,
+            authReady: false,
+            dbUrl: localStorage.getItem('sipeswa_supabase_url') || localStorage.getItem('supabase_url') || '',
+            dbKey: localStorage.getItem('sipeswa_supabase_anon_key') || localStorage.getItem('supabase_key') || '',
+            settings: { ...DEFAULT_SETTINGS },
+            residents: [],
+            templates: [...FALLBACK_TEMPLATES],
+            letters: [],
+            draftLetter: null,
+            lastIssuedNumber: '',
+            monthlyChart: null,
+            typeChart: null
+        };
+
+        // =========================================================================
+        // UTILITAS UI & FORMAT
+        // =========================================================================
+        function applyTheme(themeName, gradientMode) {
+            const allowed = ['sky','blue','indigo','purple','rose','slate'];
+            const theme = allowed.includes(themeName) ? themeName : 'sky';
+            const gradient = gradientMode || (state?.settings?.gradient_mode || localStorage.getItem('sipeswa_gradient') || 'gradient');
+            document.body.className = document.body.className.replace(/theme-[a-z]+/g, '').replace(/theme-gradient/g, '').trim();
+            document.body.classList.add('theme-' + theme);
+            if (gradient === 'gradient') document.body.classList.add('theme-gradient');
+            localStorage.setItem('sipeswa_theme', theme);
+            localStorage.setItem('sipeswa_gradient', gradient);
+            if (state && state.settings) {
+                state.settings.theme_name = theme;
+                state.settings.gradient_mode = gradient;
+            }
+        }
+        function loadLocalBranding() {
+            const saved = localStorage.getItem('sipeswa_branding');
+            if (saved) {
+                try { state.settings = { ...state.settings, ...JSON.parse(saved) }; } catch(e) {}
+            }
+            applyTheme(localStorage.getItem('sipeswa_theme') || state.settings.theme_name || 'sky', localStorage.getItem('sipeswa_gradient') || state.settings.gradient_mode || 'gradient');
+        }
+        function saveBrandingSettings() {
+            const ids = ['lh-line1','lh-line2','lh-line3','lh-tagline','lh-social','lh-logo'];
+            const vals = ids.map(id => document.getElementById(id)?.value ?? '');
+            const payload = {
+                letterhead_line1: vals[0], letterhead_line2: vals[1], letterhead_line3: vals[2],
+                letterhead_tagline: vals[3], letterhead_social: vals[4], letterhead_logo: vals[5],
+                theme_name: document.getElementById('set-theme')?.value || 'sky',
+                gradient_mode: document.getElementById('set-gradient')?.value || 'gradient'
+            };
+            state.settings = { ...state.settings, ...payload };
+            localStorage.setItem('sipeswa_branding', JSON.stringify(payload));
+            applyTheme(payload.theme_name, payload.gradient_mode);
+            renderLetterheadPreview();
+            showToast('Tema dan kop surat berhasil disimpan pada perangkat ini.', 'success');
+        }
+        function renderLetterheadPreview() {
+            const el = document.getElementById('letterhead-live-preview');
+            if (!el) return;
+            const st = state.settings;
+            const logo = st.letterhead_logo ? `<img src="${escHtml(st.letterhead_logo)}" style="width:84px;height:100px;object-fit:contain;position:absolute;left:10px;top:4px">` : '';
+            el.innerHTML = `<div style="position:relative;min-height:112px;padding-left:95px">${logo}
+                <div class="lh-title">${escHtml(st.letterhead_line1 || '')}</div>
+                <div class="lh-title">${escHtml(st.letterhead_line2 || '')}</div>
+                <div class="lh-title" style="font-size:23px">${escHtml(st.letterhead_line3 || '')}</div>
+                <div class="lh-sub">${escHtml(st.letterhead_tagline || '')}</div>
+                <div class="lh-contact">${escHtml(st.letterhead_social || '')}</div></div><div class="lh-rule"></div>`;
+        }
+        function uploadLetterheadLogo(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) return showToast('Pilih file gambar logo.', 'error');
+            if (file.size > 1024 * 1024) return showToast('Ukuran logo maksimal 1 MB.', 'error');
+            const reader = new FileReader();
+            reader.onload = () => {
+                state.settings.letterhead_logo = reader.result;
+                const field = document.getElementById('lh-logo');
+                if (field) field.value = reader.result;
+                renderLetterheadPreview();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function escHtml(value) {
+            return String(value ?? '').replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
+        function showToast(message, type = 'info') {
+            const colors = {
+                success: 'bg-pemdes-900 text-white border-emerald-500',
+                error: 'bg-red-700 text-white border-red-400',
+                warning: 'bg-amber-600 text-white border-amber-300',
+                info: 'bg-slate-800 text-white border-slate-500'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto border-l-4 rounded-xl px-4 py-3 shadow-lg text-sm flex items-start gap-2.5 ${colors[type] || colors.info}`;
+            el.textContent = String(message);
+            document.getElementById('toast-container').appendChild(el);
+            setTimeout(() => el.remove(), 4500);
+        }
+
+        function openModal(title, bodyHtml, footerHtml = '') {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            document.getElementById('modal-footer').innerHTML = footerHtml;
+            const ov = document.getElementById('modal-overlay');
+            ov.classList.remove('hidden');
+            ov.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            const ov = document.getElementById('modal-overlay');
+            ov.classList.add('hidden');
+            ov.classList.remove('flex');
+        }
+
+        function toggleSidebar() {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebar-backdrop');
+            sb.classList.toggle('-translate-x-full');
+            bd.classList.toggle('hidden');
+        }
+
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            if (isNaN(d)) return dateStr;
+            return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+
+        function getMonthRoman(monthIndex1Based) {
+            const romans = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+            return romans[monthIndex1Based - 1] || 'I';
+        }
+
+        // =========================================================================
+        // KONEKSI SUPABASE & SINKRONISASI DATA
+        // =========================================================================
+        function showSipeswaLoginGate(message = '') {
+            const gate = document.getElementById('sipeswa-login-gate');
+            if (gate) gate.classList.remove('hidden');
+            const status = document.getElementById('sipeswa-auth-status');
+            if (status && message) status.textContent = message;
+        }
+
+        function hideSipeswaLoginGate() {
+            const gate = document.getElementById('sipeswa-login-gate');
+            if (gate) gate.classList.add('hidden');
+            const pass = document.getElementById('sipeswa-login-password');
+            if (pass) pass.value = '';
+        }
+
+        async function loadSipeswaUserProfile(user) {
+            if (!user?.id) throw new Error('Sesi login tidak memiliki identitas pengguna.');
+            const { data: profile, error } = await state.supabase
+                .from('users_desa')
+                .select('id,role,nama')
+                .eq('id', user.id)
+                .single();
+            if (error) throw new Error('Profil users_desa tidak ditemukan atau tidak dapat dibaca. Periksa RLS dan data akun.');
+            const role = String(profile?.role || '').toLowerCase();
+            if (!['admin', 'operator'].includes(role)) {
+                throw new Error('Peran akun tidak dikenali. Hanya Admin dan Operator yang dapat masuk SIPESWA.');
+            }
+            state.authUser = user;
+            state.authRole = role;
+            state.authName = profile.nama || user.email || 'Pengguna Desa';
+            return profile;
+        }
+
+        async function finishSipeswaLogin(user, showWelcome = false) {
+            await loadSipeswaUserProfile(user);
+            const checks = await Promise.all([
+                state.supabase.from('village_settings').select('id').limit(1),
+                state.supabase.from('penduduk').select('id,nik,kk,nama,jk,tempat,tanggal,agama,pendidikan,pekerjaan,rt,rw,dusun,nohp,alamat').limit(1),
+                state.supabase.from('letter_templates').select('id').limit(1),
+                state.supabase.from('letters').select('id').limit(1)
+            ]);
+            const failed = checks.find(x => x.error);
+            if (failed) throw failed.error;
+            state.dbConnected = true;
+            state.authReady = true;
+            updateDbStatusUI(true, 'Supabase Terhubung • ' + (state.authRole === 'admin' ? 'Admin' : 'Operator'));
+            await loadAllData();
+
+            if (state.pendudukChannel) {
+                try { await state.supabase.removeChannel(state.pendudukChannel); } catch(e) {}
+            }
+            state.pendudukChannel = state.supabase.channel('sipeswa-penduduk-live')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'penduduk' }, async () => {
+                    await loadAllData();
+                    if (state.currentPage === 'residents') filterResidentsTable();
+                    if (state.currentPage === 'create-letter') refreshResidentPicker?.();
+                })
+                .subscribe();
+
+            hideSipeswaLoginGate();
+            const userLabel = document.getElementById('header-kuwu');
+            if (userLabel) userLabel.textContent = state.authName + ' • ' + state.authRole.toUpperCase();
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (state.authRole === 'operator' && btn.dataset.nav === 'settings') btn.classList.add('hidden');
+                else btn.classList.remove('hidden');
+            });
+            if (showWelcome) showToast('Login berhasil. Selamat bekerja, ' + state.authName + '.', 'success');
+            return true;
+        }
+
+        async function initSupabase() {
+            updateDbStatusUI(false, 'Memeriksa Koneksi...');
+            if (!state.dbUrl || !state.dbKey) {
+                state.dbConnected = false;
+                updateDbStatusUI(false, 'Database Belum Terhubung');
+                showSipeswaLoginGate('Konfigurasi Supabase belum tersedia. Hubungkan proyek yang sama dengan Buku Induk.');
+                return false;
+            }
+            try {
+                if (!state.supabase) {
+                    state.supabase = window.supabase.createClient(state.dbUrl, state.dbKey, {
+                        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+                    });
+                    state.supabase.auth.onAuthStateChange((event, session) => {
+                        if (event === 'SIGNED_OUT') {
+                            state.authUser = null;
+                            state.authRole = null;
+                            state.authName = null;
+                            state.authReady = false;
+                            showSipeswaLoginGate('Sesi telah berakhir. Silakan login kembali.');
+                        }
+                    });
+                }
+                const { data: { session }, error } = await state.supabase.auth.getSession();
+                if (error) throw error;
+                if (!session?.user) {
+                    state.authUser = null;
+                    state.authRole = null;
+                    state.authName = null;
+                    state.dbConnected = false;
+                    showSipeswaLoginGate('Silakan masuk menggunakan akun Buku Induk.');
+                    updateDbStatusUI(false, 'Menunggu Login');
+                    return false;
+                }
+                await finishSipeswaLogin(session.user, false);
+                return true;
+            } catch (err) {
+                state.authUser = null;
+                state.authRole = null;
+                state.authReady = false;
+                state.dbConnected = false;
+                updateDbStatusUI(false, 'Koneksi/Login Gagal');
+                showSipeswaLoginGate(err.message || 'Gagal memeriksa sesi login.');
+                showToast('Gagal menginisialisasi SIPESWA: ' + (err.message || err), 'error');
+                return false;
+            }
+        }
+
+        async function saveGateSupabaseConfig() {
+            const url = document.getElementById('sipeswa-gate-url').value.trim().replace(/\/$/, '');
+            const key = document.getElementById('sipeswa-gate-key').value.trim();
+            const status = document.getElementById('sipeswa-auth-status');
+            if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) || !key) {
+                status.textContent = 'Project URL atau anon/publishable key belum valid.';
+                return;
+            }
+            localStorage.setItem('sipeswa_supabase_url', url);
+            localStorage.setItem('sipeswa_supabase_anon_key', key);
+            localStorage.setItem('supabase_url', url);
+            localStorage.setItem('supabase_key', key);
+            state.dbUrl = url;
+            state.dbKey = key;
+            state.supabase = null;
+            state.authUser = null;
+            status.textContent = 'Memeriksa proyek Supabase...';
+            await initSupabase();
+        }
+
+        async function handleSipeswaLogin(event) {
+            event.preventDefault();
+            const email = document.getElementById('sipeswa-login-email').value.trim();
+            const password = document.getElementById('sipeswa-login-password').value;
+            const errorBox = document.getElementById('sipeswa-login-error');
+            const submit = document.getElementById('sipeswa-login-submit');
+            errorBox.classList.add('hidden');
+            if (!state.supabase) {
+                errorBox.textContent = 'Koneksi Supabase belum dikonfigurasi. Minta Admin mengatur URL dan publishable/anon key.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+            submit.disabled = true;
+            submit.textContent = 'Memeriksa akun...';
+            try {
+                const { data, error } = await state.supabase.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                await finishSipeswaLogin(data.user, true);
+                navigate('dashboard');
+            } catch (err) {
+                try { await state.supabase.auth.signOut(); } catch(e) {}
+                state.authUser = null;
+                state.authRole = null;
+                state.authName = null;
+                errorBox.textContent = err.message || 'Email atau password tidak benar.';
+                errorBox.classList.remove('hidden');
+                showSipeswaLoginGate('Login gagal. Periksa akun dan hak akses.');
+            } finally {
+                submit.disabled = false;
+                submit.textContent = 'Masuk';
+                document.getElementById('sipeswa-login-password').value = '';
+            }
+        }
+
+        async function handleSipeswaLogout() {
+            if (!confirm('Keluar dari SIPESWA?')) return;
+            try {
+                if (state.pendudukChannel && state.supabase) {
+                    await state.supabase.removeChannel(state.pendudukChannel);
+                    state.pendudukChannel = null;
+                }
+                if (state.supabase) await state.supabase.auth.signOut();
+            } catch (err) {
+                showToast('Sesi lokal diakhiri, tetapi ada kendala saat logout: ' + err.message, 'warning');
+            }
+            state.authUser = null;
+            state.authRole = null;
+            state.authName = null;
+            state.authReady = false;
+            state.dbConnected = false;
+            showSipeswaLoginGate('Anda telah keluar. Silakan login kembali.');
+            updateDbStatusUI(false, 'Menunggu Login');
+        }
+
+        function updateDbStatusUI(connected, label) {
+            const dot = document.getElementById('db-status-dot');
+            const lbl = document.getElementById('db-status-label');
+            const banner = document.getElementById('db-warning-banner');
+            dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`;
+            lbl.textContent = label;
+            banner.classList.toggle('hidden', connected);
+        }
+
+        // Adaptasi skema Buku Induk Desa (penduduk) ke format tampilan SIPESWA.
+        function mapPendudukToSipeswa(p) {
+            return {
+                id: String(p.id),
+                nik: String(p.nik || ''),
+                no_kk: String(p.kk || ''),
+                full_name: p.nama || '',
+                birth_place: p.tempat || '',
+                birth_date: p.tanggal || '',
+                gender: (p.jk === 'P' || p.jk === 'Perempuan') ? 'Perempuan' : 'Laki-laki',
+                religion: p.agama || '',
+                marital_status: p.statusKawin || '',
+                occupation: p.pekerjaan || '',
+                education: p.pendidikan || '',
+                rt: p.rt || '',
+                rw: p.rw || '',
+                dusun: p.dusun || '',
+                phone: p.nohp || '',
+                address: p.alamat || '',
+                status_keluarga: p.statusKeluarga || '',
+                status_pekerjaan: p.statusPekerjaan || '',
+                village: state.settings.village_name,
+                subdistrict: state.settings.subdistrict,
+                regency: state.settings.regency,
+                province: state.settings.province
+            };
+        }
+
+        function mapSipeswaToPenduduk(formData, existing = {}) {
+            const jk = formData.gender === 'Perempuan' ? 'P' : 'L';
+            return {
+                ...existing,
+                id: String(existing.id || formData.id || crypto.randomUUID()),
+                nik: String(formData.nik || '').trim(),
+                kk: String(formData.no_kk || '').trim(),
+                nama: String(formData.full_name || '').trim(),
+                jk,
+                tempat: formData.birth_place || '',
+                tanggal: formData.birth_date || '',
+                agama: formData.religion || '',
+                pendidikan: formData.education || '',
+                pekerjaan: formData.occupation || '',
+                statusKawin: formData.marital_status || '',
+                rt: formData.rt || '',
+                rw: formData.rw || '',
+                alamat: formData.address || '',
+                // Kolom Buku Induk lain dipertahankan saat update.
+                dusun: existing.dusun || formData.dusun || '',
+                nohp: existing.nohp || formData.phone || '',
+                statusKeluarga: existing.statusKeluarga || formData.status_keluarga || '',
+                statusPekerjaan: existing.statusPekerjaan || formData.status_pekerjaan || ''
+            };
+        }
+
+        async function loadAllData() {
+            if (!state.dbConnected || !state.supabase) return;
+            try {
+                const [setRes, resRes, tplRes, letRes] = await Promise.all([
+                    state.supabase.from('village_settings').select('*').eq('id', 1).single(),
+                    state.supabase.from('penduduk').select('*').order('nama', { ascending: true }),
+                    state.supabase.from('letter_templates').select('*').order('id', { ascending: true }),
+                    state.supabase.from('letters').select('*').order('created_at', { ascending: false })
+                ]);
+                const failed = [setRes, resRes, tplRes, letRes].find(x => x.error);
+                if (failed) throw failed.error;
+                if (setRes.data) {
+                    state.settings = { ...DEFAULT_SETTINGS, ...setRes.data };
+                    const localBranding = localStorage.getItem('sipeswa_branding');
+                    if (localBranding) { try { state.settings = { ...state.settings, ...JSON.parse(localBranding) }; } catch(e) {} }
+                    applyTheme(localStorage.getItem('sipeswa_theme') || state.settings.theme_name || 'sky', localStorage.getItem('sipeswa_gradient') || state.settings.gradient_mode || 'gradient');
+                    document.getElementById('header-kuwu').textContent = `Kuwu: ${state.settings.head_name}`;
+                }
+                state.residents = (resRes.data || []).map(mapPendudukToSipeswa);
+                if (tplRes.data && tplRes.data.length > 0) state.templates = tplRes.data;
+                if (letRes.data) state.letters = letRes.data;
+            } catch (err) {
+                showToast('Gagal memuat sebagian data: ' + err.message, 'error');
+            }
+        }
+
+        // =========================================================================
+        // NAVIGASI HALAMAN
+        // =========================================================================
+        const PAGE_TITLES = {
+            dashboard: 'Dashboard Utama',
+            residents: 'Database Warga',
+            'create-letter': 'Buat Surat Baru',
+            catalog: 'Katalog Jenis Surat',
+            archive: 'Arsip Surat',
+            register: 'Buku Register Surat Keluar',
+            reports: 'Laporan Pelayanan',
+            settings: 'Pengaturan Sistem & Database'
+        };
+
+        function navigate(page) {
+            if (!state.authUser) {
+                showSipeswaLoginGate('Silakan login terlebih dahulu.');
+                return;
+            }
+            if (state.authRole === 'operator' && page === 'settings') {
+                showToast('Menu Pengaturan Sistem hanya dapat diakses Admin.', 'warning');
+                return;
+            }
+            state.currentPage = page;
+            document.getElementById('header-title').textContent = PAGE_TITLES[page] || 'SIPESWA';
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.nav === page;
+                btn.className = `nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+                    active ? 'bg-gold-500 text-pemdes-950 shadow-sm font-bold' : 'text-emerald-100 hover:bg-white/10 hover:text-white'
+                }`;
+            });
+            // Tutup sidebar di mobile
+            const sb = document.getElementById('sidebar');
+            if (!sb.classList.contains('-translate-x-full') && window.innerWidth < 1024) toggleSidebar();
+            renderPage();
+        }
+
+        function renderPage() {
+            const container = document.getElementById('app-content');
+            switch (state.currentPage) {
+                case 'dashboard': renderDashboard(container); break;
+                case 'residents': renderResidents(container); break;
+                case 'create-letter': renderCreateLetter(container); break;
+                case 'catalog': renderCatalog(container); break;
+                case 'archive': renderArchive(container); break;
+                case 'register': renderRegister(container); break;
+                case 'reports': renderReports(container); break;
+                case 'settings': renderSettings(container); break;
+            }
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 1. DASHBOARD UTAMA (100% DATA ASLI, 0 JIKA KOSONG)
+        // =========================================================================
+        function renderDashboard(el) {
+            const now = new Date();
+            const todayStr = now.toISOString().slice(0, 10);
+            const monthStr = now.toISOString().slice(0, 7);
+
+            const issued = state.letters.filter(l => l.status === 'TERBIT');
+            const totalIssued = issued.length;
+            const totalMonth = issued.filter(l => (l.issue_date || '').startsWith(monthStr)).length;
+            const totalToday = issued.filter(l => (l.issue_date || '').slice(0, 10) === todayStr).length;
+            const totalInProcess = state.letters.filter(l => l.status === 'DRAFT' || l.status === 'PROSES').length;
+            const totalResidents = state.residents.length;
+
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Welcome Banner -->
+                    <div class="bg-gradient-to-r from-pemdes-900 via-pemdes-800 to-pemdes-700 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-500/20 text-gold-400 text-xs font-semibold border border-gold-400/30 mb-2">
+                                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Sistem Operasional Pelayanan Desa
+                            </span>
+                            <h2 class="text-xl sm:text-2xl font-extrabold">Selamat Datang di SIPESWA</h2>
+                            <p class="text-emerald-100 text-sm mt-1">Pemerintah Desa ${state.settings.village_name}, Kecamatan ${state.settings.subdistrict}, Kabupaten ${state.settings.regency}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="navigate('create-letter')" class="px-4 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-pemdes-950 font-bold text-sm shadow transition flex items-center gap-2">
+                                <i data-lucide="file-plus-2" class="w-4 h-4"></i> Buat Surat Baru
+                            </button>
+                            <button onclick="navigate('residents')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/20 transition flex items-center gap-2">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Warga
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        ${statCard('Total Surat Diterbitkan', totalIssued, 'file-check-2', 'text-pemdes-900', 'bg-emerald-50')}
+                        ${statCard('Surat Bulan Ini', totalMonth, 'calendar', 'text-blue-700', 'bg-blue-50')}
+                        ${statCard('Surat Hari Ini', totalToday, 'clock', 'text-amber-700', 'bg-amber-50')}
+                        ${statCard('Total Data Warga', totalResidents, 'users', 'text-indigo-700', 'bg-indigo-50')}
+                        ${statCard('Surat Dalam Proses', totalInProcess, 'file-edit', 'text-rose-700', 'bg-rose-50')}
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <button onclick="navigate('create-letter')" class="p-4 bg-white rounded-2xl border border-slate-200 hover:border-pemdes-700 shadow-sm transition text-left flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-pemdes-100 text-pemdes-900 flex items-center justify-center shrink-0"><i data-lucide="file-plus-2" class="w-5 h-5"></i></div>
+                            <div><p class="font-bold text-sm text-slate-900">Buat Surat Baru</p><p class="text-[11px] text-slate-500">Terbitkan surat resmi</p></div>
+                        </button>
+                        <button onclick="navigate('residents')" class="p-4 bg-white rounded-2xl border border-slate-200 hover:border-pemdes-700 shadow-sm transition text-left flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0"><i data-lucide="user-plus" class="w-5 h-5"></i></div>
+                            <div><p class="font-bold text-sm text-slate-900">Tambah Data Warga</p><p class="text-[11px] text-slate-500">Database kependudukan</p></div>
+                        </button>
+                        <button onclick="navigate('archive')" class="p-4 bg-white rounded-2xl border border-slate-200 hover:border-pemdes-700 shadow-sm transition text-left flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0"><i data-lucide="archive" class="w-5 h-5"></i></div>
+                            <div><p class="font-bold text-sm text-slate-900">Lihat Arsip Surat</p><p class="text-[11px] text-slate-500">Cetak ulang & riwayat</p></div>
+                        </button>
+                        <button onclick="navigate('register')" class="p-4 bg-white rounded-2xl border border-slate-200 hover:border-pemdes-700 shadow-sm transition text-left flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><i data-lucide="book-marked" class="w-5 h-5"></i></div>
+                            <div><p class="font-bold text-sm text-slate-900">Buku Register Surat</p><p class="text-[11px] text-slate-500">Export Excel & PDF</p></div>
+                        </button>
+                    </div>
+
+                    <!-- Charts -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                            <h3 class="font-bold text-slate-900 mb-4 flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4 text-pemdes-800"></i> Grafik Jumlah Surat Bulanan (${now.getFullYear()})</h3>
+                            <div class="h-64"><canvas id="chart-monthly"></canvas></div>
+                        </div>
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                            <h3 class="font-bold text-slate-900 mb-4 flex items-center gap-2"><i data-lucide="pie-chart" class="w-4 h-4 text-pemdes-800"></i> Statistik Jenis Surat</h3>
+                            <div class="h-64 flex items-center justify-center"><canvas id="chart-types"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                            <h3 class="font-bold text-slate-900">Aktivitas Surat Terakhir</h3>
+                            <button onclick="navigate('archive')" class="text-xs font-semibold text-pemdes-800 hover:underline">Lihat Semua &rarr;</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+                                    <tr>
+                                        <th class="px-5 py-3">Nomor Surat</th>
+                                        <th class="px-5 py-3">Tanggal</th>
+                                        <th class="px-5 py-3">Pemohon</th>
+                                        <th class="px-5 py-3">Jenis Surat</th>
+                                        <th class="px-5 py-3">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${state.letters.length === 0 ? `
+                                        <tr><td colspan="5" class="px-5 py-8 text-center text-slate-400">Belum ada aktivitas surat pada database.</td></tr>
+                                    ` : state.letters.slice(0, 6).map(l => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-5 py-3 font-mono text-xs font-semibold">${l.letter_number || '<span class="text-slate-400 italic">Belum terbit</span>'}</td>
+                                            <td class="px-5 py-3 text-xs">${formatDateIndo(l.issue_date)}</td>
+                                            <td class="px-5 py-3 font-medium">${l.resident_name}</td>
+                                            <td class="px-5 py-3 text-xs">${l.letter_type_name}</td>
+                                            <td class="px-5 py-3">${statusBadge(l.status)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            renderDashboardCharts(issued, now.getFullYear());
+        }
+
+        function statCard(title, value, icon, textCls, bgCls) {
+            return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">${title}</p>
+                        <p class="text-2xl font-extrabold text-slate-900 mt-1">${value}</p>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl ${bgCls} ${textCls} flex items-center justify-center shrink-0">
+                        <i data-lucide="${icon}" class="w-5 h-5"></i>
+                    </div>
+                </div>
+            `;
+        }
+
+        function statusBadge(status) {
+            const map = {
+                'TERBIT': 'bg-emerald-100 text-emerald-800',
+                'DRAFT': 'bg-slate-100 text-slate-700',
+                'PROSES': 'bg-amber-100 text-amber-800',
+                'DIBATALKAN': 'bg-red-100 text-red-700'
+            };
+            return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${map[status] || map.DRAFT}">${status}</span>`;
+        }
+
+        function renderDashboardCharts(issued, year) {
+            if (state.monthlyChart) state.monthlyChart.destroy();
+            if (state.typeChart) state.typeChart.destroy();
+
+            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            const counts = new Array(12).fill(0);
+            const typeMap = {};
+
+            issued.forEach(l => {
+                if (l.issue_date && l.issue_date.startsWith(String(year))) {
+                    const m = parseInt(l.issue_date.slice(5, 7), 10) - 1;
+                    if (m >= 0 && m < 12) counts[m]++;
+                }
+                typeMap[l.letter_type_name] = (typeMap[l.letter_type_name] || 0) + 1;
+            });
+
+            const mCtx = document.getElementById('chart-monthly').getContext('2d');
+            state.monthlyChart = new Chart(mCtx, {
+                type: 'bar',
+                data: {
+                    labels: months,
+                    datasets: [{
+                        label: 'Surat Diterbitkan',
+                        data: counts,
+                        backgroundColor: '#063B27',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+
+            const tLabels = Object.keys(typeMap);
+            const tValues = Object.values(typeMap);
+            const tCtx = document.getElementById('chart-types').getContext('2d');
+            state.typeChart = new Chart(tCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: tLabels.length ? tLabels : ['Belum ada data'],
+                    datasets: [{
+                        data: tValues.length ? tValues : [1],
+                        backgroundColor: tValues.length ? ['#063B27','#C59B27','#15875B','#2563EB','#7C3AED','#DC2626'] : ['#E2E8F0']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+                }
+            });
+        }
+
+        // =========================================================================
+        // 2. MENU DATA WARGA (CRUD + SEARCH + IMPORT/EXPORT EXCEL)
+        // =========================================================================
+        function renderResidents(el) {
+            el.innerHTML = `
+                <div class="space-y-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="relative flex-1 max-w-md">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                            <input id="search-resident" oninput="filterResidentsTable()" type="text" placeholder="Cari NIK, Nomor KK, atau Nama Lengkap..." class="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-pemdes-700 outline-none">
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="cursor-pointer px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="upload" class="w-4 h-4 text-emerald-700"></i> Import Excel
+                                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importResidentsExcel(event)">
+                            </label>
+                            <button onclick="exportResidentsExcel()" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-4 h-4 text-blue-700"></i> Export Excel
+                            </button>
+                            <button onclick="openResidentModal()" class="px-4 py-2 rounded-xl bg-pemdes-900 hover:bg-pemdes-800 text-white text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Warga
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-pemdes-900 text-white text-xs uppercase">
+                                    <tr>
+                                        <th class="px-4 py-3">NIK</th>
+                                        <th class="px-4 py-3">No. KK</th>
+                                        <th class="px-4 py-3">Nama Lengkap</th>
+                                        <th class="px-4 py-3">L/P</th>
+                                        <th class="px-4 py-3">Alamat / RT-RW</th>
+                                        <th class="px-4 py-3 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="residents-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            filterResidentsTable();
+        }
+
+        function filterResidentsTable() {
+            const q = (document.getElementById('search-resident')?.value || '').toLowerCase().trim();
+            const tbody = document.getElementById('residents-tbody');
+            if (!tbody) return;
+            const list = state.residents.filter(r =>
+                !q || r.nik.includes(q) || (r.no_kk || '').includes(q) || r.full_name.toLowerCase().includes(q)
+            );
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada data warga${q ? ' yang cocok dengan pencarian' : ' di database Supabase'}.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(r => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-xs">${r.nik}</td>
+                    <td class="px-4 py-3 font-mono text-xs">${r.no_kk}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-900">${r.full_name}</td>
+                    <td class="px-4 py-3 text-xs">${r.gender === 'Laki-laki' ? 'L' : 'P'}</td>
+                    <td class="px-4 py-3 text-xs">${r.address} (RT ${r.rt}/RW ${r.rw})</td>
+                    <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        <button onclick='openResidentModal(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="p-1.5 rounded-lg text-blue-700 hover:bg-blue-50" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button onclick="deleteResident('${r.id}', '${r.full_name}')" class="p-1.5 rounded-lg text-red-600 hover:bg-red-50" title="Hapus"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openResidentModal(r = null) {
+            const isEdit = !!r;
+            const body = `
+                <form id="resident-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <input type="hidden" name="id" value="${r?.id || ''}">
+                    <div><label class="font-semibold text-xs">NIK (16 Digit) *</label><input name="nik" maxlength="16" required value="${r?.nik || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl font-mono"></div>
+                    <div><label class="font-semibold text-xs">Nomor KK (16 Digit) *</label><input name="no_kk" maxlength="16" required value="${r?.no_kk || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl font-mono"></div>
+                    <div class="sm:col-span-2"><label class="font-semibold text-xs">Nama Lengkap *</label><input name="full_name" required value="${r?.full_name || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div><label class="font-semibold text-xs">Tempat Lahir *</label><input name="birth_place" required value="${r?.birth_place || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div><label class="font-semibold text-xs">Tanggal Lahir *</label><input name="birth_date" type="date" required value="${r?.birth_date || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div><label class="font-semibold text-xs">Jenis Kelamin *</label>
+                        <select name="gender" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                            <option value="Laki-laki" ${r?.gender==='Laki-laki'?'selected':''}>Laki-laki</option>
+                            <option value="Perempuan" ${r?.gender==='Perempuan'?'selected':''}>Perempuan</option>
+                        </select>
+                    </div>
+                    <div><label class="font-semibold text-xs">Agama *</label>
+                        <select name="religion" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                            ${['Islam','Kristen','Katolik','Hindu','Buddha','Konghucu'].map(a => `<option value="${a}" ${r?.religion===a?'selected':''}>${a}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div><label class="font-semibold text-xs">Status Perkawinan *</label>
+                        <select name="marital_status" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                            ${['Belum Kawin','Kawin','Cerai Hidup','Cerai Mati'].map(s => `<option value="${s}" ${r?.marital_status===s?'selected':''}>${s}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div><label class="font-semibold text-xs">Pekerjaan *</label><input name="occupation" required value="${r?.occupation || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div><label class="font-semibold text-xs">Pendidikan *</label><input name="education" required value="${r?.education || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div><label class="font-semibold text-xs">RT / RW *</label>
+                        <div class="flex gap-2 mt-1">
+                            <input name="rt" placeholder="RT" required value="${r?.rt || ''}" class="w-1/2 px-3 py-2 border rounded-xl">
+                            <input name="rw" placeholder="RW" required value="${r?.rw || ''}" class="w-1/2 px-3 py-2 border rounded-xl">
+                        </div>
+                    </div>
+                    <div><label class="font-semibold text-xs">Dusun</label><input name="dusun" value="${r?.dusun || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div><label class="font-semibold text-xs">Nomor HP</label><input name="phone" value="${r?.phone || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                    <div class="sm:col-span-2"><label class="font-semibold text-xs">Alamat Lengkap *</label><input name="address" required value="${r?.address || ''}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                </form>
+            `;
+            const footer = `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Batal</button>
+                <button onclick="saveResident(${isEdit})" class="px-4 py-2 rounded-xl bg-pemdes-900 text-white text-sm font-bold">${isEdit ? 'Perbarui' : 'Simpan Warga'}</button>
+            `;
+            openModal(isEdit ? 'Edit Data Warga' : 'Tambah Data Warga', body, footer);
+        }
+
+        async function saveResident(isEdit) {
+            if (!state.dbConnected || !state.supabase) {
+                showToast('Gagal menyimpan: Supabase belum terhubung.', 'error');
+                return;
+            }
+            const form = document.getElementById('resident-form');
+            const fd = new FormData(form);
+            const data = Object.fromEntries(fd.entries());
+            if (!/^\d{16}$/.test(data.nik)) return showToast('Validasi gagal: NIK harus tepat 16 digit angka.', 'warning');
+            if (!/^\d{16}$/.test(data.no_kk)) return showToast('Validasi gagal: Nomor KK harus tepat 16 digit angka.', 'warning');
+            if (!data.full_name?.trim()) return showToast('Nama lengkap wajib diisi.', 'warning');
+
+            try {
+                let existing = {};
+                if (isEdit && data.id) {
+                    const { data: oldRow, error: oldErr } = await state.supabase
+                        .from('penduduk').select('*').eq('id', data.id).single();
+                    if (oldErr) throw oldErr;
+                    existing = oldRow || {};
+                } else {
+                    const { data: duplicate, error: dupErr } = await state.supabase
+                        .from('penduduk').select('id,nama').eq('nik', data.nik).maybeSingle();
+                    if (dupErr) throw dupErr;
+                    if (duplicate) {
+                        showToast(`NIK sudah terdaftar atas nama ${duplicate.nama || 'warga lain'} di Buku Induk.`, 'warning');
+                        return;
+                    }
+                }
+
+                const row = mapSipeswaToPenduduk(data, existing);
+                const { error } = isEdit
+                    ? await state.supabase.from('penduduk').update(row).eq('id', row.id)
+                    : await state.supabase.from('penduduk').insert([row]);
+                if (error) throw error;
+
+                showToast(`Data warga berhasil ${isEdit ? 'diperbarui' : 'ditambahkan'} ke Buku Induk Desa.`, 'success');
+                closeModal();
+                await loadAllData();
+                filterResidentsTable();
+            } catch (err) {
+                showToast('Gagal menyimpan ke Buku Induk: ' + (err.message || 'Kesalahan database'), 'error');
+            }
+        }
+
+        async function deleteResident(id, name) {
+            if (!state.dbConnected) return showToast('Database belum terhubung.', 'error');
+            openModal('Konfirmasi Hapus', `<p class="text-sm">Apakah Anda yakin ingin menghapus data warga <strong>${name}</strong>?</p>`, `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl border text-sm">Batal</button>
+                <button onclick="confirmDeleteResident('${id}')" class="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-bold">Ya, Hapus</button>
+            `);
+        }
+
+        async function confirmDeleteResident(id) {
+            try {
+                const { error } = await state.supabase.from('penduduk').delete().eq('id', id);
+                if (error) throw error;
+                showToast('Data warga dihapus dari Buku Induk Desa.', 'success');
+                closeModal();
+                await loadAllData();
+                filterResidentsTable();
+            } catch (err) {
+                showToast('Gagal menghapus: ' + err.message, 'error');
+            }
+        }
+
+        function exportResidentsExcel() {
+            if (state.residents.length === 0) return showToast('Tidak ada data warga untuk diekspor.', 'warning');
+            const ws = XLSX.utils.json_to_sheet(state.residents);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Data Warga');
+            XLSX.writeFile(wb, `Data_Warga_Rambatan_Wetan_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        function importResidentsExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!state.dbConnected) return showToast('Hubungkan Supabase terlebih dahulu untuk mengimpor data.', 'error');
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const wb = XLSX.read(e.target.result, { type: 'binary' });
+                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                    if (rows.length === 0) return showToast('File Excel kosong.', 'warning');
+                    let imported = 0;
+                    for (const raw of rows) {
+                        const normalized = {
+                            id: raw.id || crypto.randomUUID(),
+                            nik: String(raw.nik ?? raw.NIK ?? '').trim(),
+                            no_kk: String(raw.no_kk ?? raw.kk ?? raw.KK ?? raw['Nomor KK'] ?? '').trim(),
+                            full_name: String(raw.full_name ?? raw.nama ?? raw.nama_lengkap ?? raw['Nama Lengkap'] ?? '').trim(),
+                            birth_place: raw.birth_place ?? raw.tempat ?? '',
+                            birth_date: raw.birth_date ?? raw.tanggal ?? '',
+                            gender: raw.gender ?? ((raw.jk === 'P' || raw.jk === 'Perempuan') ? 'Perempuan' : 'Laki-laki'),
+                            religion: raw.religion ?? raw.agama ?? '',
+                            marital_status: raw.marital_status ?? raw.statusKawin ?? '',
+                            occupation: raw.occupation ?? raw.pekerjaan ?? '',
+                            education: raw.education ?? raw.pendidikan ?? '',
+                            rt: raw.rt ?? '', rw: raw.rw ?? '',
+                            dusun: raw.dusun ?? '', phone: raw.phone ?? raw.nohp ?? '',
+                            address: raw.address ?? raw.alamat ?? ''
+                        };
+                        if (!/^\d{16}$/.test(normalized.nik) || !/^\d{16}$/.test(normalized.no_kk) || !normalized.full_name) {
+                            throw new Error('Setiap baris wajib memiliki NIK 16 digit, KK 16 digit, dan nama lengkap.');
+                        }
+                        const { data: oldRow, error: lookupErr } = await state.supabase.from('penduduk').select('*').eq('nik', normalized.nik).maybeSingle();
+                        if (lookupErr) throw lookupErr;
+                        const sharedRow = mapSipeswaToPenduduk(normalized, oldRow || {});
+                        const { error: writeErr } = oldRow
+                            ? await state.supabase.from('penduduk').update(sharedRow).eq('id', oldRow.id)
+                            : await state.supabase.from('penduduk').insert([sharedRow]);
+                        if (writeErr) throw writeErr;
+                        imported++;
+                    }
+                    showToast(`Berhasil mengimpor ${imported} baris ke Buku Induk Desa.`, 'success');
+                    await loadAllData();
+                    filterResidentsTable();
+                } catch (err) {
+                    showToast('Import gagal: ' + err.message, 'error');
+                }
+            };
+            reader.readAsBinaryString(file);
+        }
+
+        // =========================================================================
+        // 3. MENU BUAT SURAT BARU (GENERATOR DOKUMEN F4 / A4)
+        // =========================================================================
+        function renderCreateLetter(el) {
+            const tplOptions = state.templates.map(t => `<option value="${t.id}">[${t.classification_code}] ${t.name}</option>`).join('');
+            const resOptions = state.residents.map(r => `<option value="${r.id}">${r.nik} - ${r.full_name}</option>`).join('');
+
+            el.innerHTML = `
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                    <!-- Form Input -->
+                    <div class="xl:col-span-5 space-y-4">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                            <h3 class="font-bold text-pemdes-900 border-b pb-2">Form Pembuatan Surat</h3>
+                            <div>
+                                <label class="text-xs font-semibold">1. Pilih Jenis Surat</label>
+                                <select id="cl-template" onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
+                                    ${tplOptions}
+                                </select>
+                                <p id="cl-req" class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg mt-2"></p>
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold">2. Pilih Warga (dari Database)</label>
+                                <select id="cl-resident" onchange="onSelectResidentForLetter()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
+                                    <option value="">-- Pilih warga atau isi manual di bawah --</option>
+                                    ${resOptions}
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div><label class="text-xs font-semibold">NIK *</label><input id="cl-nik" oninput="updateLetterPreview()" maxlength="16" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm font-mono"></div>
+                                <div><label class="text-xs font-semibold">Nama Lengkap *</label><input id="cl-name" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Tempat/Tgl Lahir</label><input id="cl-ttl" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Pekerjaan</label><input id="cl-job" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div class="col-span-2"><label class="text-xs font-semibold">Alamat Lengkap</label><input id="cl-address" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Tanggal Surat</label><input id="cl-date" type="date" value="${new Date().toISOString().slice(0,10)}" onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Ukuran Kertas</label>
+                                    <select id="cl-paper" onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
+                                        <option value="F4" ${state.settings.paper_size==='F4'?'selected':''}>F4 (Folio)</option>
+                                        <option value="A4" ${state.settings.paper_size==='A4'?'selected':''}>A4</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold">Keperluan / Perihal</label>
+                                <input id="cl-purpose" oninput="updateLetterPreview()" placeholder="Contoh: Pengurusan administrasi..." class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold">Redaksi Isi Surat (dapat diedit)</label>
+                                <textarea id="cl-body" rows="4" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></textarea>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 pt-2">
+                                <button onclick="saveOrIssueLetter('DRAFT')" class="px-3 py-2.5 rounded-xl border border-slate-300 font-semibold text-xs hover:bg-slate-50">Simpan Draft</button>
+                                <button onclick="saveOrIssueLetter('TERBIT')" class="px-3 py-2.5 rounded-xl bg-pemdes-900 text-white font-bold text-xs hover:bg-pemdes-800">Terbitkan Surat</button>
+                                <button onclick="window.print()" class="px-3 py-2.5 rounded-xl bg-gold-500 text-pemdes-950 font-bold text-xs hover:bg-gold-400">Cetak Surat</button>
+                                <button onclick="downloadLetterPDF()" class="px-3 py-2.5 rounded-xl bg-blue-700 text-white font-bold text-xs hover:bg-blue-600">Download PDF</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Preview -->
+                    <div class="xl:col-span-7 overflow-x-auto bg-slate-200 p-4 rounded-2xl border border-slate-300">
+                        <div id="print-area" class="official-paper paper-f4 shadow-xl"></div>
+                    </div>
+                </div>
+            `;
+            onTemplateChanged();
+        }
+
+        function onTemplateChanged() {
+            const tplId = parseInt(document.getElementById('cl-template').value, 10);
+            const tpl = state.templates.find(t => t.id === tplId) || state.templates[0];
+            document.getElementById('cl-req').innerHTML = `<strong>Persyaratan:</strong> ${tpl.requirements}`;
+            document.getElementById('cl-body').value = tpl.body_template;
+            updateLetterPreview();
+        }
+
+        function onSelectResidentForLetter() {
+            const id = document.getElementById('cl-resident').value;
+            const r = state.residents.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('cl-nik').value = r.nik;
+            document.getElementById('cl-name').value = r.full_name;
+            document.getElementById('cl-ttl').value = `${r.birth_place}, ${formatDateIndo(r.birth_date)}`;
+            document.getElementById('cl-job').value = r.occupation;
+            document.getElementById('cl-address').value = `${r.address} RT ${r.rt} RW ${r.rw} Desa ${r.village}`;
+            updateLetterPreview();
+        }
+
+        function updateLetterPreview(assignedNumber = null) {
+            const tplId = parseInt(document.getElementById('cl-template')?.value || '1', 10);
+            const tpl = state.templates.find(t => t.id === tplId) || state.templates[0];
+            const paper = document.getElementById('cl-paper')?.value || 'F4';
+            const dateVal = document.getElementById('cl-date')?.value || new Date().toISOString().slice(0,10);
+            const year = dateVal.slice(0, 4);
+            const roman = getMonthRoman(parseInt(dateVal.slice(5, 7), 10));
+            const previewNum = assignedNumber || `[OTOMATIS]/${tpl.classification_code}/Pemdes-RW/${roman}/${year}`;
+
+            const nik = document.getElementById('cl-nik')?.value || '................................';
+            const name = document.getElementById('cl-name')?.value || '................................';
+            const ttl = document.getElementById('cl-ttl')?.value || '................................';
+            const job = document.getElementById('cl-job')?.value || '................................';
+            const address = document.getElementById('cl-address')?.value || '................................';
+            const purpose = document.getElementById('cl-purpose')?.value || '-';
+            const bodyText = document.getElementById('cl-body')?.value || tpl.body_template;
+
+            const area = document.getElementById('print-area');
+            area.className = `official-paper ${paper === 'A4' ? 'paper-a4' : 'paper-f4'} shadow-xl`;
+            area.innerHTML = `
+                <div style="position:relative; min-height:34mm; padding-left:25mm; text-align:center;">
+                    ${state.settings.letterhead_logo ? `<img src="${escHtml(state.settings.letterhead_logo)}" style="position:absolute;left:0;top:0;width:23mm;height:30mm;object-fit:contain">` : ''}
+                    <div style="font-size:13pt; font-weight:normal; text-transform:uppercase;">${escHtml(state.settings.letterhead_line1 || `PEMERINTAH KABUPATEN ${state.settings.regency}`).toUpperCase()}</div>
+                    <div style="font-size:13pt; font-weight:normal; text-transform:uppercase;">${escHtml(state.settings.letterhead_line2 || `KECAMATAN ${state.settings.subdistrict}`).toUpperCase()}</div>
+                    <div style="font-size:16pt; font-weight:bold; text-transform:uppercase; letter-spacing:1px;">${escHtml(state.settings.letterhead_line3 || `DESA ${state.settings.village_name}`).toUpperCase()}</div>
+                    <div style="font-size:9pt; font-style:italic;">${escHtml(state.settings.letterhead_tagline || state.settings.office_address)}</div>
+                    <div style="font-size:8.5pt; margin-top:2px;">${escHtml(state.settings.letterhead_social || '')}</div>
+                </div>
+                <div class="kop-line-thick"></div>
+                <div class="kop-line-thin"></div>
+
+                <div style="text-align:center; margin-bottom:18px;">
+                    <div style="font-size:13pt; font-weight:bold; text-decoration:underline; text-transform:uppercase;">${escHtml(tpl.name)}</div>
+                    <div style="font-size:11pt; margin-top:2px;">Nomor: ${previewNum}</div>
+                </div>
+
+                <p style="text-align:justify; text-indent:36px; margin-bottom:10px;">
+                    Yang bertanda tangan di bawah ini ${escHtml(state.settings.head_title)}, Kecamatan ${state.settings.subdistrict}, Kabupaten ${state.settings.regency}, Provinsi ${escHtml(state.settings.province)}, dengan ini menerangkan bahwa:
+                </p>
+
+                <table style="width:100%; margin:10px 0 14px 20px; border-collapse:collapse; font-size:12pt;">
+                    <tr><td style="width:180px; padding:3px 0;">Nama Lengkap</td><td style="width:15px;">:</td><td style="font-weight:bold;">${escHtml(name)}</td></tr>
+                    <tr><td style="padding:3px 0;">NIK</td><td>:</td><td>${escHtml(nik)}</td></tr>
+                    <tr><td style="padding:3px 0;">Tempat/Tgl Lahir</td><td>:</td><td>${escHtml(ttl)}</td></tr>
+                    <tr><td style="padding:3px 0;">Pekerjaan</td><td>:</td><td>${escHtml(job)}</td></tr>
+                    <tr><td style="padding:3px 0; vertical-align:top;">Alamat</td><td style="vertical-align:top;">:</td><td>${escHtml(address)}</td></tr>
+                    <tr><td style="padding:3px 0;">Keperluan</td><td>:</td><td>${escHtml(purpose)}</td></tr>
+                </table>
+
+                <p style="text-align:justify; text-indent:36px; margin-bottom:10px;">${escHtml(bodyText)}</p>
+                <p style="text-align:justify; text-indent:36px; margin-bottom:28px;">
+                    Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.
+                </p>
+
+                <div style="width:100%; display:flex; justify-content:flex-end; margin-top:24px;">
+                    <div style="width:260px; text-align:center;">
+                        <div>${state.settings.village_name}, ${formatDateIndo(dateVal)}</div>
+                        <div style="margin-bottom:68px;">${escHtml(state.settings.head_title)},</div>
+                        <div style="font-weight:bold; text-decoration:underline;">${escHtml(state.settings.signer_name)}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function saveOrIssueLetter(mode) {
+            if (!state.dbConnected || !state.supabase) {
+                return showToast('Database belum terhubung. Surat tidak dapat disimpan atau diterbitkan.', 'error');
+            }
+            const tplId = parseInt(document.getElementById('cl-template').value, 10);
+            const tpl = state.templates.find(t => Number(t.id) === tplId);
+            if (!tpl) return showToast('Jenis surat tidak ditemukan. Muat ulang data katalog.', 'error');
+            const nik = document.getElementById('cl-nik').value.trim();
+            const name = document.getElementById('cl-name').value.trim();
+            const issueDate = document.getElementById('cl-date').value;
+            if (!/^\d{16}$/.test(nik)) return showToast('NIK harus tepat 16 digit angka.', 'warning');
+            if (!name || !issueDate) return showToast('Nama pemohon dan tanggal surat wajib diisi.', 'warning');
+
+            state.lastIssuedNumber = '';
+            updateLetterPreview();
+            const payload = {
+                classification_code: tpl.classification_code,
+                template_id: tpl.id,
+                letter_type_name: tpl.name,
+                resident_id: document.getElementById('cl-resident').value || null,
+                resident_nik: nik,
+                resident_name: name,
+                purpose: document.getElementById('cl-purpose').value || '-',
+                content_html: document.getElementById('print-area').innerHTML,
+                paper_size: document.getElementById('cl-paper').value,
+                issue_date: issueDate,
+                status: 'DRAFT'
+            };
+
+            try {
+                const { data: inserted, error } = await state.supabase.from('letters').insert([payload]).select().single();
+                if (error) throw error;
+
+                if (mode === 'TERBIT') {
+                    // Nomor resmi wajib dibuat oleh RPC PostgreSQL yang atomik, bukan browser.
+                    const { data: rpcRes, error: rpcErr } = await state.supabase.rpc('issue_letter_number', {
+                        p_letter_id: inserted.id,
+                        p_classification_code: tpl.classification_code,
+                        p_issue_date: issueDate
+                    });
+                    if (rpcErr) throw rpcErr;
+                    const rpcRow = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
+                    const assigned = rpcRow?.assigned_number || rpcRow?.letter_number || '';
+                    if (!assigned) throw new Error('RPC tidak mengembalikan nomor surat. Periksa fungsi issue_letter_number di Supabase.');
+
+                    state.lastIssuedNumber = assigned;
+                    updateLetterPreview(assigned);
+                    // Simpan ulang snapshot final setelah nomor diterbitkan agar arsip tidak menyimpan [OTOMATIS].
+                    const { error: updateErr } = await state.supabase.from('letters').update({
+                        content_html: document.getElementById('print-area').innerHTML,
+                        letter_number: assigned,
+                        status: 'TERBIT'
+                    }).eq('id', inserted.id);
+                    if (updateErr) {
+                        state.lastIssuedNumber = '';
+                        throw new Error('Nomor telah diproses, tetapi snapshot arsip gagal diperbarui. Jangan terbitkan ulang; periksa arsip database. ' + updateErr.message);
+                    }
+                    showToast(`Surat berhasil diterbitkan dengan nomor: ${assigned}`, 'success');
+                } else {
+                    showToast('Draft surat berhasil disimpan. Draft belum memiliki nomor resmi.', 'success');
+                }
+                await loadAllData();
+            } catch (err) {
+                showToast('Gagal menyimpan/menerbitkan surat: ' + (err?.message || err), 'error');
+            }
+        }
+
+        function downloadLetterPDF() {
+            if (!state.lastIssuedNumber) {
+                showToast('PDF resmi hanya dapat diunduh setelah surat berhasil diterbitkan dan memperoleh nomor dari database. Draft belum boleh dicetak sebagai surat resmi.', 'warning');
+                return;
+            }
+            const area = document.getElementById('print-area');
+            const name = (document.getElementById('cl-name')?.value || 'Surat').replace(/\s+/g, '_');
+            const paper = document.getElementById('cl-paper')?.value || 'F4';
+            html2pdf().set({
+                margin: 0,
+                filename: `SIPESWA_${name}.pdf`,
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: paper === 'A4' ? 'a4' : [215, 330], orientation: 'portrait' }
+            }).from(area).save();
+        }
+
+        // =========================================================================
+        // 4. KATALOG JENIS SURAT (32 JENIS)
+        // =========================================================================
+        function renderCatalog(el) {
+            el.innerHTML = `<div class="space-y-6">` + CATEGORIES.map(cat => {
+                const items = state.templates.filter(t => t.category_id === cat.id);
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                        <div class="px-5 py-3 bg-pemdes-900 text-white font-bold text-sm">${cat.id}. ${cat.name}</div>
+                        <div class="divide-y divide-slate-100">
+                            ${items.map(t => `
+                                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50">
+                                    <div>
+                                        <p class="font-bold text-slate-900 text-sm">${t.name} <span class="ml-2 px-2 py-0.5 rounded bg-gold-100 text-gold-600 text-[11px] font-mono">${t.classification_code}</span></p>
+                                        <p class="text-xs text-slate-500 mt-0.5">Persyaratan: ${t.requirements}</p>
+                                    </div>
+                                    <button onclick="navigate('create-letter')" class="px-3 py-1.5 rounded-lg bg-pemdes-100 text-pemdes-900 text-xs font-bold hover:bg-pemdes-900 hover:text-white transition shrink-0">Buat Surat</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('') + `</div>`;
+        }
+
+        // =========================================================================
+        // 5. ARSIP SURAT
+        // =========================================================================
+        function renderArchive(el) {
+            el.innerHTML = `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b flex flex-col sm:flex-row gap-3 justify-between">
+                        <h3 class="font-bold text-slate-900">Arsip Permanen Surat</h3>
+                        <p class="text-xs text-slate-500">Surat yang telah terbit tidak dapat dihapus permanen (gunakan pembatalan dengan alasan).</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+                                <tr>
+                                    <th class="px-4 py-3">Nomor Surat</th>
+                                    <th class="px-4 py-3">Tanggal</th>
+                                    <th class="px-4 py-3">Nama Pemohon</th>
+                                    <th class="px-4 py-3">Jenis Surat</th>
+                                    <th class="px-4 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${state.letters.length === 0 ? `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada arsip surat di database.</td></tr>` :
+                                state.letters.map(l => `
+                                    <tr>
+                                        <td class="px-4 py-3 font-mono text-xs font-semibold">${l.letter_number || '-'}</td>
+                                        <td class="px-4 py-3 text-xs">${formatDateIndo(l.issue_date)}</td>
+                                        <td class="px-4 py-3 font-medium">${l.resident_name}</td>
+                                        <td class="px-4 py-3 text-xs">${l.letter_type_name}</td>
+                                        <td class="px-4 py-3">${statusBadge(l.status)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 6. BUKU REGISTER
+        // =========================================================================
+        function renderRegister(el) {
+            const issued = state.letters.filter(l => l.letter_number);
+            el.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-slate-900">Buku Register Surat Keluar</h3>
+                        <button onclick="exportRegisterExcel()" class="px-4 py-2 rounded-xl bg-pemdes-900 text-white text-xs font-bold flex items-center gap-2"><i data-lucide="download" class="w-4 h-4"></i> Export Excel</button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-pemdes-900 text-white uppercase">
+                                <tr>
+                                    <th class="px-3 py-3">No</th>
+                                    <th class="px-3 py-3">Nomor Surat</th>
+                                    <th class="px-3 py-3">Tanggal</th>
+                                    <th class="px-3 py-3">Pemohon</th>
+                                    <th class="px-3 py-3">NIK</th>
+                                    <th class="px-3 py-3">Jenis Surat</th>
+                                    <th class="px-3 py-3">Kode</th>
+                                    <th class="px-3 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                ${issued.length === 0 ? `<tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">Belum ada surat bernomor resmi dalam register.</td></tr>` :
+                                issued.map((l, i) => `
+                                    <tr>
+                                        <td class="px-3 py-2.5">${i + 1}</td>
+                                        <td class="px-3 py-2.5 font-mono font-bold">${l.letter_number}</td>
+                                        <td class="px-3 py-2.5">${formatDateIndo(l.issue_date)}</td>
+                                        <td class="px-3 py-2.5">${l.resident_name}</td>
+                                        <td class="px-3 py-2.5 font-mono">${l.resident_nik}</td>
+                                        <td class="px-3 py-2.5">${l.letter_type_name}</td>
+                                        <td class="px-3 py-2.5">${l.classification_code}</td>
+                                        <td class="px-3 py-2.5">${statusBadge(l.status)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function exportRegisterExcel() {
+            const issued = state.letters.filter(l => l.letter_number);
+            if (issued.length === 0) return showToast('Belum ada data register untuk diekspor.', 'warning');
+            const ws = XLSX.utils.json_to_sheet(issued);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Buku Register');
+            XLSX.writeFile(wb, `Buku_Register_Surat_RW_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        // =========================================================================
+        // 7. LAPORAN
+        // =========================================================================
+        function renderReports(el) {
+            el.innerHTML = `
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <h3 class="font-bold text-lg text-pemdes-900">Laporan Pelayanan Surat</h3>
+                    <p class="text-sm text-slate-600">Seluruh rekapitulasi dihitung secara langsung dari database Supabase PostgreSQL.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                        <div class="p-4 rounded-xl bg-slate-50 border">
+                            <p class="text-xs text-slate-500">Total Surat Diterbitkan</p>
+                            <p class="text-2xl font-extrabold text-pemdes-900 mt-1">${state.letters.filter(l => l.status === 'TERBIT').length}</p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 border">
+                            <p class="text-xs text-slate-500">Total Surat Dibatalkan</p>
+                            <p class="text-2xl font-extrabold text-red-700 mt-1">${state.letters.filter(l => l.status === 'DIBATALKAN').length}</p>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 border">
+                            <p class="text-xs text-slate-500">Total Draft / Proses</p>
+                            <p class="text-2xl font-extrabold text-amber-700 mt-1">${state.letters.filter(l => l.status === 'DRAFT' || l.status === 'PROSES').length}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 8. PENGATURAN & KONFIGURASI SUPABASE
+        // =========================================================================
+        function renderSettings(el) {
+            el.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <h3 class="font-bold text-pemdes-900 text-lg flex items-center gap-2"><i data-lucide="database" class="w-5 h-5"></i> Koneksi Supabase PostgreSQL</h3>
+                        <p class="text-xs text-slate-500">Gunakan <strong>Project URL</strong> dan <strong>Anon/Publishable Key</strong>. Jangan pernah menaruh <code>service_role</code> key di frontend.</p>
+                        <div class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"><strong>Keamanan:</strong> SIPESWA memakai Supabase Auth dan profil <code>users_desa</code> dari proyek Buku Induk yang sama. RLS database tetap wajib; pembatasan menu pada aplikasi bukan pengganti policy database.</div>
+                        <div>
+                            <label class="text-xs font-semibold">Supabase Project URL</label>
+                            <input id="set-sb-url" value="${state.dbUrl}" placeholder="https://xxxxx.supabase.co" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm font-mono">
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold">Supabase Anon Key</label>
+                            <input id="set-sb-key" value="${state.dbKey}" type="password" placeholder="eyJhbGciOi..." class="w-full mt-1 px-3 py-2 border rounded-xl text-sm font-mono">
+                        </div>
+                        <button onclick="saveSupabaseConfig()" class="px-5 py-2.5 rounded-xl bg-pemdes-900 text-white font-bold text-sm hover:bg-pemdes-800">Simpan & Uji Koneksi</button>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <h3 class="font-bold text-pemdes-900 text-lg flex items-center gap-2"><i data-lucide="building-2" class="w-5 h-5"></i> Identitas Desa & Pejabat</h3>
+                        <div class="grid grid-cols-2 gap-3 text-sm">
+                            <div><label class="text-xs font-semibold">Nama Kuwu / Kepala Desa</label><input id="set-kuwu" value="${state.settings.head_name}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                            <div><label class="text-xs font-semibold">Ukuran Kertas Default</label>
+                                <select id="set-paper" class="w-full mt-1 px-3 py-2 border rounded-xl">
+                                    <option value="F4" ${state.settings.paper_size==='F4'?'selected':''}>F4 (Folio)</option>
+                                    <option value="A4" ${state.settings.paper_size==='A4'?'selected':''}>A4</option>
+                                </select>
+                            </div>
+                            <div class="col-span-2"><label class="text-xs font-semibold">Alamat Kantor Desa</label><input id="set-addr" value="${escHtml(state.settings.office_address)}" class="w-full mt-1 px-3 py-2 border rounded-xl"></div>
+                        </div>
+                        <button onclick="saveVillageSettings()" class="px-5 py-2.5 rounded-xl bg-gold-500 text-pemdes-950 font-bold text-sm hover:bg-gold-400">Simpan Pengaturan Desa</button>
+                    </div>
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg">Tampilan Aplikasi & Pilihan Tema</h3>
+                            <p class="text-xs text-slate-500 mt-1">Pilih warna aplikasi. Tema biru muda dan putih menjadi tema awal.</p>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                            ${[['sky','Biru Muda','#38bdf8'],['blue','Biru','#3b82f6'],['indigo','Indigo','#818cf8'],['purple','Ungu','#a78bfa'],['rose','Merah Muda','#fb7185'],['slate','Abu-abu','#94a3b8']].map(([v,n,c])=>`<label class="cursor-pointer rounded-xl border p-3 hover:bg-slate-50"><div class="theme-preview mb-2" style="background:linear-gradient(90deg,${c} 0 42%,#fff 42% 100%)"></div><input type="radio" name="theme-choice" value="${v}" ${((state.settings.theme_name||'sky')===v)?'checked':''} onchange="document.getElementById('set-theme').value=this.value;applyTheme(this.value,document.getElementById('set-gradient')?.value||'gradient')"> <span class="text-xs font-semibold">${n}</span></label>`).join('')}
+                        </div>
+                        <input type="hidden" id="set-theme" value="${escHtml(state.settings.theme_name||'sky')}">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <label for="set-gradient" class="text-sm font-semibold text-slate-700">Gaya warna aplikasi</label>
+                            <select id="set-gradient" class="px-3 py-2 border rounded-xl text-sm bg-white" onchange="applyTheme(document.getElementById('set-theme').value,this.value)">
+                                <option value="gradient" ${(state.settings.gradient_mode||'gradient')==='gradient'?'selected':''}>Gradasi (Gradient)</option>
+                                <option value="solid" ${state.settings.gradient_mode==='solid'?'selected':''}>Warna polos</option>
+                            </select>
+                            <span class="text-xs text-slate-500">Sidebar, banner dashboard, ikon, dan aksen mengikuti tema pilihan.</span>
+                        </div>
+                        <div class="border-t pt-4 space-y-3">
+                            <h3 class="font-bold text-slate-800 text-lg">Pengaturan Kop Surat Resmi</h3>
+                            <p class="text-xs text-slate-500">Susunan kop mengikuti contoh: logo di kiri, identitas pemerintah di tengah, alamat dan kontak di bawah, serta garis ganda. Semua tulisan dapat diubah.</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div><label class="text-xs font-semibold">Baris 1</label><input id="lh-line1" value="${escHtml(state.settings.letterhead_line1||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Baris 2</label><input id="lh-line2" value="${escHtml(state.settings.letterhead_line2||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Baris 3 / Nama Desa</label><input id="lh-line3" value="${escHtml(state.settings.letterhead_line3||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Alamat / Keterangan</label><input id="lh-tagline" value="${escHtml(state.settings.letterhead_tagline||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div class="md:col-span-2"><label class="text-xs font-semibold">Kontak / Media Sosial (tulisan bebas)</label><input id="lh-social" value="${escHtml(state.settings.letterhead_social||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div class="md:col-span-2"><label class="text-xs font-semibold">URL Logo (opsional)</label><input id="lh-logo" value="${escHtml(state.settings.letterhead_logo||'')}" placeholder="https://... atau unggah logo di bawah" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><input type="file" accept="image/*" onchange="uploadLetterheadLogo(this)" class="mt-2 text-xs"></div>
+                            </div>
+                            <div class="letterhead-preview rounded-xl" id="letterhead-live-preview"></div>
+                            <button onclick="saveBrandingSettings()" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm">Simpan Tema & Kop Surat</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            renderLetterheadPreview();
+        }
+
+        async function saveSupabaseConfig() {
+            state.dbUrl = document.getElementById('set-sb-url').value.trim();
+            state.dbKey = document.getElementById('set-sb-key').value.trim();
+            localStorage.setItem('sipeswa_supabase_url', state.dbUrl);
+            localStorage.setItem('sipeswa_supabase_anon_key', state.dbKey);
+            localStorage.setItem('supabase_url', state.dbUrl);
+            localStorage.setItem('supabase_key', state.dbKey);
+            const ok = await initSupabase();
+            if (ok) {
+                showToast('Koneksi Supabase berhasil dan data telah disinkronkan!', 'success');
+                navigate('dashboard');
+            }
+        }
+
+        async function saveVillageSettings() {
+            const payload = {
+                head_name: document.getElementById('set-kuwu').value.trim(),
+                signer_name: document.getElementById('set-kuwu').value.trim(),
+                paper_size: document.getElementById('set-paper').value,
+                office_address: document.getElementById('set-addr').value.trim()
+            };
+            state.settings = { ...state.settings, ...payload };
+            document.getElementById('header-kuwu').textContent = `Kuwu: ${state.settings.head_name}`;
+            if (state.dbConnected) {
+                const { error } = await state.supabase.from('village_settings').update(payload).eq('id', 1);
+                if (error) return showToast('Gagal menyimpan pengaturan ke Supabase: ' + error.message, 'error');
+                showToast('Pengaturan desa berhasil disimpan ke database.', 'success');
+            } else {
+                showToast('Pengaturan diterapkan sementara di layar (hubungkan Supabase agar permanen).', 'warning');
+            }
+        }
+
+        // =========================================================================
+        // INISIALISASI APLIKASI
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('header-date').textContent = new Date().toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+            document.getElementById('sipeswa-login-form')?.addEventListener('submit', handleSipeswaLogin);
+            const gateUrl = document.getElementById('sipeswa-gate-url');
+            const gateKey = document.getElementById('sipeswa-gate-key');
+            if (gateUrl) gateUrl.value = state.dbUrl || '';
+            if (gateKey) gateKey.value = state.dbKey || '';
+            await initSupabase();
+            if (state.authUser) navigate('dashboard');
+        });
+    </script>
+</body>
+</html>
