@@ -1775,12 +1775,15 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
         }
 
         function printLetterOnePage() {
+            // Membuka lembar cetak sementara, lalu memanggil dialog printer Chrome secara langsung.
+            // Tidak membuat atau mengunduh file PDF.
             const { sheet, paper } = createOnePageSheet();
             const popup = window.open('', '_blank', 'width=1000,height=800');
             if (!popup) {
-                showToast('Jendela cetak diblokir browser. Izinkan pop-up untuk SIPESWA lalu coba kembali.', 'warning');
+                showToast('Popup cetak diblokir browser. Izinkan popup untuk situs SIPESWA, lalu klik Cetak Surat kembali.', 'warning');
                 return;
             }
+
             const style = `
                 @page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }
                 html,body { margin:0!important;padding:0!important;width:${paper.width}mm;height:${paper.height}mm;background:#fff; }
@@ -1788,14 +1791,51 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 table { border-collapse:collapse; }
                 #sheet { width:${paper.width}mm;height:${paper.height}mm;overflow:hidden;position:relative; }
                 .official-paper { font-family:'Times New Roman',Times,serif!important;font-size:12pt;line-height:1.45;color:#000;background:#fff;margin:0;overflow-wrap:break-word; }
-                .paper-a4 { padding:18mm 20mm; } .paper-f4 { padding:18mm 20mm; }
-                .official-paper table { max-width:100%; } .official-paper td { overflow-wrap:anywhere; }
-                @media print { html,body,#sheet { width:${paper.width}mm;height:${paper.height}mm; } }
+                .paper-a4,.paper-f4 { padding:18mm 20mm; }
+                .official-paper table { max-width:100%; }
+                .official-paper td { overflow-wrap:anywhere; }
+                @media print {
+                    html,body,#sheet { width:${paper.width}mm!important;height:${paper.height}mm!important; }
+                    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                }
             `;
-            popup.onload = () => { popup.focus(); popup.print(); popup.close(); };
-            popup.document.open();
-            popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Cetak Surat SIPESWA</title><style>${style}</style></head><body><div id="sheet">${sheet.innerHTML}</div></body></html>`);
-            popup.document.close();
+
+            try {
+                popup.document.open();
+                popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Cetak Surat SIPESWA</title><style>${style}</style></head><body><div id="sheet">${sheet.innerHTML}</div></body></html>`);
+                popup.document.close();
+
+                // Tunggu gambar/logo dan font siap agar dialog cetak menampilkan isi lengkap.
+                const triggerNativePrint = async () => {
+                    try {
+                        if (popup.document.fonts?.ready) await popup.document.fonts.ready;
+                        const images = Array.from(popup.document.images || []);
+                        await Promise.all(images.map(img => {
+                            if (img.complete) return Promise.resolve();
+                            return new Promise(resolve => {
+                                img.onload = resolve;
+                                img.onerror = resolve;
+                                setTimeout(resolve, 2500);
+                            });
+                        }));
+                    } catch (_) { /* lanjutkan cetak bila font/gambar gagal dimuat */ }
+
+                    if (popup.closed) return;
+                    popup.focus();
+                    setTimeout(() => {
+                        if (popup.closed) return;
+                        popup.onafterprint = () => {
+                            // Jendela cetak ditutup setelah pengguna selesai atau membatalkan dialog printer.
+                            setTimeout(() => { if (!popup.closed) popup.close(); }, 300);
+                        };
+                        popup.print(); // Membuka dialog printer yang tersedia di komputer pengguna.
+                    }, 250);
+                };
+                triggerNativePrint();
+            } catch (err) {
+                try { popup.close(); } catch (_) {}
+                showToast('Tidak dapat membuka dialog printer: ' + (err?.message || err), 'error');
+            }
         }
 
         async function downloadLetterPDF() {
