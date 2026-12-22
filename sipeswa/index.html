@@ -348,6 +348,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             letterhead_facebook_icon: '', letterhead_gmail_icon: '',
             letterhead_whatsapp_icon: '', letterhead_website_icon: '',
             letterhead_logo: '',
+            sipeswa_logo: '', letterhead_font1: 13, letterhead_font2: 13, letterhead_font3: 16, letterhead_tagline_size: 8.5, letterhead_contact_size: 7.8, letterhead_logo_width: 24, letterhead_logo_height: 29,
             theme_name: 'sky'
         };
 
@@ -479,6 +480,14 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 letterhead_gmail_icon: state.settings.letterhead_gmail_icon || '',
                 letterhead_whatsapp_icon: state.settings.letterhead_whatsapp_icon || '',
                 letterhead_website_icon: state.settings.letterhead_website_icon || '',
+                sipeswa_logo: state.settings.sipeswa_logo || '',
+                letterhead_font1: Number(document.getElementById('lh-font1')?.value || 13),
+                letterhead_font2: Number(document.getElementById('lh-font2')?.value || 13),
+                letterhead_font3: Number(document.getElementById('lh-font3')?.value || 16),
+                letterhead_tagline_size: Number(document.getElementById('lh-tagline-size')?.value || 8.5),
+                letterhead_contact_size: Number(document.getElementById('lh-contact-size')?.value || 7.8),
+                letterhead_logo_width: Number(document.getElementById('lh-logo-width')?.value || 24),
+                letterhead_logo_height: Number(document.getElementById('lh-logo-height')?.value || 29),
                 theme_name: document.getElementById('set-theme')?.value || 'sky',
                 gradient_mode: document.getElementById('set-gradient')?.value || 'gradient'
             };
@@ -488,6 +497,37 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             renderLetterheadPreview();
             showToast('Tema dan kop surat berhasil disimpan pada perangkat ini.', 'success');
         }
+        function applySipeswaLogo() {
+            const brand = document.querySelector('#sidebar .bg-gradient-to-br');
+            if (!brand) return;
+            brand.innerHTML = state.settings.sipeswa_logo
+                ? `<img src="${escHtml(state.settings.sipeswa_logo)}" alt="Logo SIPESWA" class="w-full h-full object-contain rounded-xl">`
+                : '<i data-lucide="landmark" class="w-6 h-6 text-pemdes-950"></i>';
+            window.lucide?.createIcons();
+        }
+        function uploadSipeswaLogo(input) {
+            const file = input.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) return showToast('Pilih file gambar yang valid.', 'warning');
+            if (file.size > 2 * 1024 * 1024) return showToast('Ukuran logo maksimal 2 MB.', 'warning');
+            const reader = new FileReader();
+            reader.onload = () => {
+                state.settings.sipeswa_logo = reader.result;
+                localStorage.setItem('sipeswa_branding', JSON.stringify(state.settings));
+                showToast('Logo SIPESWA berhasil diperbarui pada perangkat ini.', 'success');
+                const brand = document.querySelector('#sidebar .bg-gradient-to-br');
+                if (brand) brand.innerHTML = `<img src="${reader.result}" alt="Logo SIPESWA" class="w-full h-full object-contain rounded-xl">`;
+            };
+            reader.readAsDataURL(file);
+        }
+        function resetSipeswaLogo() {
+            state.settings.sipeswa_logo = '';
+            localStorage.setItem('sipeswa_branding', JSON.stringify(state.settings));
+            const brand = document.querySelector('#sidebar .bg-gradient-to-br');
+            if (brand) { brand.innerHTML = '<i data-lucide="landmark" class="w-6 h-6 text-pemdes-950"></i>'; window.lucide?.createIcons(); }
+            showToast('Ikon bawaan SIPESWA dipulihkan.', 'success');
+        }
+
         function renderLetterheadPreview() {
             const el = document.getElementById('letterhead-live-preview');
             if (!el) return;
@@ -496,11 +536,11 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             el.innerHTML = `<div style="display:grid;grid-template-columns:76px minmax(0,1fr) 76px;align-items:center;gap:8px;min-height:112px">
                 <img src="${escHtml(logo)}" alt="Lambang Kabupaten Indramayu" style="width:68px;height:94px;object-fit:contain;justify-self:center">
                 <div style="text-align:center;min-width:0">
-                    <div class="lh-title">${escHtml(st.letterhead_line1 || '')}</div>
-                    <div class="lh-title">${escHtml(st.letterhead_line2 || '')}</div>
-                    <div class="lh-title" style="font-size:21px">${escHtml(st.letterhead_line3 || '')}</div>
-                    <div class="lh-sub">${escHtml(st.letterhead_tagline || '')}</div>
-                    <div class="lh-contact" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 13px;margin-top:3px">
+                    <div class="lh-title" style="font-size:${Number(st.letterhead_font1)||19}px">${escHtml(st.letterhead_line1 || '')}</div>
+                    <div class="lh-title" style="font-size:${Number(st.letterhead_font2)||19}px">${escHtml(st.letterhead_line2 || '')}</div>
+                    <div class="lh-title" style="font-size:${Number(st.letterhead_font3)||21}px">${escHtml(st.letterhead_line3 || '')}</div>
+                    <div class="lh-sub" style="font-size:${Number(st.letterhead_tagline_size)||13}px">${escHtml(st.letterhead_tagline || '')}</div>
+                    <div class="lh-contact" style="font-size:${Number(st.letterhead_contact_size)||11}px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 13px;margin-top:3px">
                         ${['facebook','gmail','whatsapp','website'].map(k => `<span style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap"><img src="${st['letterhead_'+k+'_icon'] || ''}" style="width:17px;height:17px;object-fit:contain;${st['letterhead_'+k+'_icon']?'':'display:none'}"><b style="${st['letterhead_'+k+'_icon']?'display:none':''}">${({facebook:'f',gmail:'✉',whatsapp:'☎',website:'🌐'})[k]}</b>${escHtml(st['letterhead_'+k] || '')}</span>`).join('')}
                     </div>
                     ${st.letterhead_social ? `<div class="lh-contact">${escHtml(st.letterhead_social)}</div>` : ''}
@@ -861,6 +901,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     localStorage.getItem('sipeswa_theme') || state.settings.theme_name || 'sky',
                     localStorage.getItem('sipeswa_gradient') || state.settings.gradient_mode || 'gradient'
                 );
+                applySipeswaLogo();
                 const kuwuLabel = document.getElementById('header-kuwu');
                 if (kuwuLabel) kuwuLabel.textContent = `Kuwu: ${state.settings.head_name || DEFAULT_SETTINGS.head_name}`;
 
@@ -1390,13 +1431,16 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                             <h3 class="font-bold text-pemdes-900 border-b pb-2">Form Pembuatan Surat</h3>
                             <div>
                                 <label class="text-xs font-semibold">1. Pilih Jenis Surat</label>
-                                <select id="cl-template" onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
+                                <input id="cl-template-search" type="search" placeholder="Cari jenis surat..." oninput="filterLetterTemplates()" class="w-full mt-1 mb-2 px-3 py-2 border rounded-xl text-sm">
+                                <select id="cl-template" onchange="onTemplateChanged()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
                                     ${tplOptions}
                                 </select>
                                 <p id="cl-req" class="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg mt-2"></p>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold">2. Pilih Warga (dari Database)</label>
+                                <input id="cl-resident-search" type="search" list="cl-resident-list" placeholder="Cari nama warga / NIK..." oninput="searchResidentForLetter()" class="w-full mt-1 mb-2 px-3 py-2 border rounded-xl text-sm">
+                                <datalist id="cl-resident-list">${state.residents.map(r => `<option value="${escHtml(r.full_name)} — ${escHtml(r.nik)}"></option>`).join('')}</datalist>
                                 <select id="cl-resident" onchange="onSelectResidentForLetter()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
                                     <option value="">-- Pilih warga atau isi manual di bawah --</option>
                                     ${resOptions}
@@ -1406,6 +1450,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                 <div><label class="text-xs font-semibold">NIK *</label><input id="cl-nik" oninput="updateLetterPreview()" maxlength="16" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm font-mono"></div>
                                 <div><label class="text-xs font-semibold">Nama Lengkap *</label><input id="cl-name" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div><label class="text-xs font-semibold">Tempat/Tgl Lahir</label><input id="cl-ttl" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div><label class="text-xs font-semibold">Jenis Kelamin</label><select id="cl-gender" onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><option value="">-- Pilih --</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
                                 <div><label class="text-xs font-semibold">Pekerjaan</label><input id="cl-job" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div class="col-span-2"><label class="text-xs font-semibold">Alamat Lengkap</label><input id="cl-address" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div><label class="text-xs font-semibold">Tanggal Surat</label><input id="cl-date" type="date" value="${new Date().toISOString().slice(0,10)}" onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
@@ -1415,6 +1460,10 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                         <option value="A4" ${state.settings.paper_size==='A4'?'selected':''}>A4</option>
                                     </select>
                                 </div>
+                            </div>
+                            <div class="rounded-xl border border-slate-200 p-3">
+                                <label class="flex items-center gap-2 text-xs font-semibold"><input id="cl-camat-sign" type="checkbox" onchange="updateLetterPreview()"> Tambahkan kolom tanda tangan mengetahui Camat Sindang (opsional)</label>
+                                <p class="text-[11px] text-slate-500 mt-1">Nama Camat tidak dicantumkan. Ruang tanda tangan dibuat kosong untuk diisi sesuai pejabat yang berwenang.</p>
                             </div>
                             <div>
                                 <label class="text-xs font-semibold">Keperluan / Perihal</label>
@@ -1443,6 +1492,45 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 </div>
             `;
             onTemplateChanged();
+            refreshResidentPicker();
+        }
+
+        function filterLetterTemplates() {
+            const q = (document.getElementById('cl-template-search')?.value || '').toLowerCase().trim();
+            const select = document.getElementById('cl-template');
+            if (!select) return;
+            const current = select.value;
+            const matches = state.templates.filter(t => (`${t.classification_code} ${t.name}`).toLowerCase().includes(q));
+            select.innerHTML = matches.map(t => `<option value="${t.id}">[${escHtml(t.classification_code)}] ${escHtml(t.name)}</option>`).join('');
+            if (matches.some(t => String(t.id) === current)) select.value = current;
+            if (!matches.length) {
+                document.getElementById('cl-req').textContent = 'Jenis surat tidak ditemukan.';
+                return;
+            }
+            onTemplateChanged();
+        }
+
+        function searchResidentForLetter() {
+            const input = document.getElementById('cl-resident-search');
+            const select = document.getElementById('cl-resident');
+            if (!input || !select) return;
+            const q = input.value.toLowerCase().trim();
+            const match = state.residents.find(r => `${r.full_name} — ${r.nik}`.toLowerCase() === q)
+                || state.residents.find(r => r.full_name.toLowerCase().includes(q) || String(r.nik).includes(q));
+            if (match && q.length >= 2) {
+                select.value = String(match.id);
+                onSelectResidentForLetter();
+            } else if (!q) {
+                select.value = '';
+            }
+        }
+
+        function refreshResidentPicker() {
+            const input = document.getElementById('cl-resident-search');
+            const list = document.getElementById('cl-resident-list');
+            const select = document.getElementById('cl-resident');
+            if (list) list.innerHTML = state.residents.map(r => `<option value="${escHtml(r.full_name)} — ${escHtml(r.nik)}"></option>`).join('');
+            if (select) select.innerHTML = `<option value="">-- Pilih warga atau isi manual di bawah --</option>` + state.residents.map(r => `<option value="${r.id}">${escHtml(r.nik)} - ${escHtml(r.full_name)}</option>`).join('');
         }
 
         function onTemplateChanged() {
@@ -1461,6 +1549,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             document.getElementById('cl-name').value = r.full_name;
             document.getElementById('cl-ttl').value = `${r.birth_place}, ${formatDateIndo(r.birth_date)}`;
             document.getElementById('cl-job').value = r.occupation;
+            const genderEl = document.getElementById('cl-gender'); if (genderEl) genderEl.value = r.gender || '';
             document.getElementById('cl-address').value = `${r.address} RT ${r.rt} RW ${r.rw} Desa ${r.village}`;
             updateLetterPreview();
         }
@@ -1501,6 +1590,8 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             const name = document.getElementById('cl-name')?.value || '................................';
             const ttl = document.getElementById('cl-ttl')?.value || '................................';
             const job = document.getElementById('cl-job')?.value || '................................';
+            const gender = document.getElementById('cl-gender')?.value || '-';
+            const includeCamat = !!document.getElementById('cl-camat-sign')?.checked;
             const address = document.getElementById('cl-address')?.value || '................................';
             const purpose = document.getElementById('cl-purpose')?.value || '-';
             const bodyText = document.getElementById('cl-body')?.value || tpl.body_template;
@@ -1511,14 +1602,14 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 <table style="width:100%; min-height:34mm; border-collapse:collapse; table-layout:fixed; margin:0 0 2mm 0; font-family:'Times New Roman',Times,serif;">
                     <tr>
                         <td style="width:27mm; text-align:left; vertical-align:middle; padding:0 2mm 0 0;">
-                            <img src="${escHtml(state.settings.letterhead_logo || OFFICIAL_INDRAMAYU_LOGO)}" alt="Lambang Kabupaten Indramayu" style="display:block;width:24mm;height:29mm;object-fit:contain;margin:0 auto;">
+                            <img src="${escHtml(state.settings.letterhead_logo || OFFICIAL_INDRAMAYU_LOGO)}" alt="Lambang Kabupaten Indramayu" style="display:block;width:${Math.min(25,Math.max(10,Number(state.settings.letterhead_logo_width)||24))}mm;height:${Math.min(45,Math.max(10,Number(state.settings.letterhead_logo_height)||29))}mm;object-fit:contain;margin:0 auto;">
                         </td>
                         <td style="text-align:center; vertical-align:middle; padding:0;">
-                            <div style="font-size:13pt; line-height:1.15; font-weight:normal; text-transform:uppercase;">${escHtml(state.settings.letterhead_line1 || `PEMERINTAH KABUPATEN ${state.settings.regency}`).toUpperCase()}</div>
-                            <div style="font-size:13pt; line-height:1.15; font-weight:normal; text-transform:uppercase;">${escHtml(state.settings.letterhead_line2 || `KECAMATAN ${state.settings.subdistrict}`).toUpperCase()}</div>
-                            <div style="font-size:16pt; line-height:1.15; font-weight:bold; text-transform:uppercase; letter-spacing:.5px;">${escHtml(state.settings.letterhead_line3 || `DESA ${state.settings.village_name}`).toUpperCase()}</div>
-                            <div style="font-size:8.5pt; line-height:1.2; font-style:italic; margin-top:1.5mm;">${escHtml(state.settings.letterhead_tagline || state.settings.office_address)}</div>
-                            <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1.5mm 3mm;font-size:7.8pt;line-height:1.1;margin-top:1mm;">
+                            <div style="font-size:${Math.min(30,Math.max(6,Number(state.settings.letterhead_font1)||13))}pt; line-height:1.15; font-weight:normal; text-transform:uppercase;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line1 || `PEMERINTAH KABUPATEN ${state.settings.regency}`).toUpperCase()}</div>
+                            <div style="font-size:${Math.min(30,Math.max(6,Number(state.settings.letterhead_font2)||13))}pt; line-height:1.15; font-weight:normal; text-transform:uppercase;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line2 || `KECAMATAN ${state.settings.subdistrict}`).toUpperCase()}</div>
+                            <div style="font-size:${Math.min(32,Math.max(6,Number(state.settings.letterhead_font3)||16))}pt; line-height:1.15; font-weight:bold; text-transform:uppercase; letter-spacing:.5px;overflow-wrap:anywhere;">${escHtml(state.settings.letterhead_line3 || `DESA ${state.settings.village_name}`).toUpperCase()}</div>
+                            <div style="font-size:${Math.min(18,Math.max(5,Number(state.settings.letterhead_tagline_size)||8.5))}pt; line-height:1.2; font-style:italic; margin-top:1.5mm;">${escHtml(state.settings.letterhead_tagline || state.settings.office_address)}</div>
+                            <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1.5mm 3mm;font-size:${Math.min(16,Math.max(5,Number(state.settings.letterhead_contact_size)||7.8))}pt;line-height:1.1;margin-top:1mm;">
                                 ${['facebook','gmail','whatsapp','website'].map(k => `<span style="display:inline-flex;align-items:center;gap:1mm;white-space:nowrap"><img src="${state.settings['letterhead_'+k+'_icon'] || ''}" style="width:4.2mm;height:4.2mm;object-fit:contain;${state.settings['letterhead_'+k+'_icon']?'':'display:none'}"><b style="${state.settings['letterhead_'+k+'_icon']?'display:none':''}">${({facebook:'f',gmail:'✉',whatsapp:'☎',website:'🌐'})[k]}</b>${escHtml(state.settings['letterhead_'+k] || '')}</span>`).join('')}
                             </div>
                             ${state.settings.letterhead_social ? `<div style="font-size:7pt;line-height:1.1;margin-top:.5mm;">${escHtml(state.settings.letterhead_social)}</div>` : ''}
@@ -1542,6 +1633,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     <tr><td style="width:180px; padding:3px 0;">Nama Lengkap</td><td style="width:15px;">:</td><td style="font-weight:bold;">${escHtml(name)}</td></tr>
                     <tr><td style="padding:3px 0;">NIK</td><td>:</td><td>${escHtml(nik)}</td></tr>
                     <tr><td style="padding:3px 0;">Tempat/Tgl Lahir</td><td>:</td><td>${escHtml(ttl)}</td></tr>
+                    <tr><td style="padding:3px 0;">Jenis Kelamin</td><td>:</td><td>${escHtml(gender)}</td></tr>
                     <tr><td style="padding:3px 0;">Pekerjaan</td><td>:</td><td>${escHtml(job)}</td></tr>
                     <tr><td style="padding:3px 0; vertical-align:top;">Alamat</td><td style="vertical-align:top;">:</td><td>${escHtml(address)}</td></tr>
                     <tr><td style="padding:3px 0;">Keperluan</td><td>:</td><td>${escHtml(purpose)}</td></tr>
@@ -1559,6 +1651,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                         <div style="font-weight:bold; text-decoration:underline;">${escHtml(state.settings.signer_name)}</div>
                     </div>
                 </div>
+                ${includeCamat ? `<div style="width:100%;display:flex;justify-content:flex-start;margin-top:8mm;break-inside:avoid;"><div style="width:260px;text-align:center;"><div>Mengetahui,</div><div>CAMAT SINDANG</div><div style="height:24mm;"></div><div style="font-weight:bold;text-decoration:underline;">&nbsp;</div></div></div>` : ''}
             `;
             requestAnimationFrame(fitLetterPreview);
         }
@@ -1861,6 +1954,12 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                             <span class="text-xs text-slate-500">Sidebar, banner dashboard, ikon, dan aksen mengikuti tema pilihan.</span>
                         </div>
                         <div class="border-t pt-4 space-y-3">
+                            <h3 class="font-bold text-slate-800 text-lg">Logo Aplikasi SIPESWA</h3>
+                            <p class="text-xs text-slate-500">Unggah logo untuk mengganti ikon SIPESWA pada bagian identitas aplikasi. Gambar disimpan pada pengaturan browser ini.</p>
+                            <input type="file" accept="image/*" onchange="uploadSipeswaLogo(this)" class="text-xs">
+                            <button type="button" onclick="resetSipeswaLogo()" class="px-3 py-2 rounded-lg border text-xs font-semibold">Gunakan ikon bawaan</button>
+                        </div>
+                        <div class="border-t pt-4 space-y-3">
                             <h3 class="font-bold text-slate-800 text-lg">Pengaturan Kop Surat Resmi</h3>
                             <p class="text-xs text-slate-500">Susunan kop mengikuti contoh: logo di kiri, identitas pemerintah di tengah, alamat dan kontak di bawah, serta garis ganda. Semua tulisan dapat diubah.</p>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1868,6 +1967,19 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                 <div><label class="text-xs font-semibold">Baris 2</label><input id="lh-line2" value="${escHtml(state.settings.letterhead_line2||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div><label class="text-xs font-semibold">Baris 3 / Nama Desa</label><input id="lh-line3" value="${escHtml(state.settings.letterhead_line3||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
                                 <div><label class="text-xs font-semibold">Alamat / Keterangan</label><input id="lh-tagline" value="${escHtml(state.settings.letterhead_tagline||'')}" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></div>
+                                <div class="md:col-span-2 rounded-xl border p-3 space-y-3">
+                                    <div class="font-semibold text-sm text-slate-800">Ukuran Kop Surat</div>
+                                    <p class="text-xs text-slate-500">Atur ukuran tulisan dan logo agar kop tetap sejajar serta tidak terpotong. Pengaturan diterapkan pada pratinjau dan hasil cetak/PDF.</p>
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                        <label class="text-xs font-semibold">Baris 1 (pt)<input id="lh-font1" type="number" min="6" max="30" step="0.5" value="${state.settings.letterhead_font1||13}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Baris 2 (pt)<input id="lh-font2" type="number" min="6" max="30" step="0.5" value="${state.settings.letterhead_font2||13}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Nama Desa (pt)<input id="lh-font3" type="number" min="6" max="32" step="0.5" value="${state.settings.letterhead_font3||16}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Alamat (pt)<input id="lh-tagline-size" type="number" min="5" max="18" step="0.5" value="${state.settings.letterhead_tagline_size||8.5}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Kontak (pt)<input id="lh-contact-size" type="number" min="5" max="16" step="0.5" value="${state.settings.letterhead_contact_size||7.8}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Lebar logo (mm)<input id="lh-logo-width" type="number" min="10" max="25" value="${state.settings.letterhead_logo_width||24}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                        <label class="text-xs font-semibold">Tinggi logo (mm)<input id="lh-logo-height" type="number" min="10" max="45" value="${state.settings.letterhead_logo_height||29}" class="w-full mt-1 px-2 py-2 border rounded-lg"></label>
+                                    </div>
+                                </div>
                                 <div class="md:col-span-2 rounded-xl border p-3 space-y-3">
                                     <div class="font-semibold text-sm text-slate-800">Kontak pada Kop Surat (ikon dan tulisan)</div>
                                     <p class="text-xs text-slate-500">Unggah gambar ikon Facebook, Gmail, WhatsApp, dan website agar tampil seperti contoh. Gunakan PNG/JPG transparan, disarankan ukuran 64×64 px.</p>
