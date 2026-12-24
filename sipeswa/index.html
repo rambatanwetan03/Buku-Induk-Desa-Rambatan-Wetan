@@ -959,6 +959,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                 showToast('Menu Pengaturan Sistem hanya dapat diakses Admin.', 'warning');
                 return;
             }
+            if (page !== 'create-letter') { state.editDraft = null; state.draftLetter = null; }
             state.currentPage = page;
             document.getElementById('header-title').textContent = PAGE_TITLES[page] || 'SIPESWA';
             document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -1438,16 +1439,17 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             return EP_CODES.some(item => item.code === code) ? code : '';
         }
         function fillClassification(tpl) {
-            const select = document.getElementById('cl-code');
-            if (!select) return;
+            const input = document.getElementById('cl-code');
+            const display = document.getElementById('cl-code-display');
+            if (!input) return;
             const code = tpl ? (EP_TEMPLATE_CODES[tpl.name] || tpl.classification_code) : '';
-            select.replaceChildren(new Option('-- Pilih kode klasifikasi --', ''));
-            for (const item of EP_CODES) select.add(new Option(item.label, item.code));
-            select.value = EP_CODES.some(item => item.code === code) ? code : '';
+            const match = EP_CODES.find(item => item.code === code);
+            input.value = match ? match.code : '';
+            if (display) display.textContent = match ? match.label : 'Kode belum terpetakan';
         }
 
         function renderCreateLetter(el) {
-            const tplOptions = state.templates.map(t => `<option value="${t.id}">[${t.classification_code}] ${t.name}</option>`).join('');
+            const tplOptions = state.templates.map(t => `<option value="${t.id}">${escHtml(t.name)}</option>`).join('');
             const resOptions = state.residents.map(r => `<option value="${r.id}">${r.nik} - ${r.full_name}</option>`).join('');
 
             el.innerHTML = `
@@ -1458,13 +1460,13 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                             <h3 class="font-bold text-pemdes-900 border-b pb-2">Form Pembuatan Surat</h3>
                             <div>
                                 <label class="text-xs font-semibold">1. Pilih Jenis Surat</label>
-                                <input id="cl-template-search" type="search" placeholder="Cari jenis surat..." oninput="filterLetterTemplates()" class="w-full mt-1 mb-2 px-3 py-2 border rounded-xl text-sm">
+                                
                                 <select id="cl-template" onchange="onTemplateChanged()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
                                     ${tplOptions}
                                 </select>
                                 <label class="text-xs font-semibold block mt-3" for="cl-code">Kode Klasifikasi E-Penomoran</label>
-                                <select id="cl-code" required onchange="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"></select>
-                                <p class="text-[11px] text-slate-500 mt-1">Kode otomatis mengikuti jenis surat. Pilih ulang bila diperlukan.</p>
+                                <input id="cl-code" type="hidden"><p id="cl-code-display" class="mt-1 px-3 py-2 bg-slate-100 rounded-xl text-sm"></p>
+                                <p class="text-[11px] text-slate-500 mt-1">Otomatis mengikuti jenis surat yang dipilih; tidak perlu memilih ulang.</p>
                                 <label class="text-xs font-semibold block mt-3">Mode nomor surat</label>
                                 <select id="cl-number-mode" onchange="document.getElementById('cl-manual-number').hidden=this.value!=='manual';updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm"><option value="auto">Otomatis dari E-Penomoran</option><option value="manual">Manual</option></select>
                                 <input id="cl-manual-number" hidden type="number" min="1" step="1" placeholder="Nomor urut manual" oninput="updateLetterPreview()" class="w-full mt-1 px-3 py-2 border rounded-xl text-sm">
@@ -1527,6 +1529,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             `;
             onTemplateChanged();
             refreshResidentPicker();
+            if (state.editDraft) restoreDraftForm(state.editDraft);
         }
 
         function filterLetterTemplates() {
@@ -1539,6 +1542,9 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
             if (matches.some(t => String(t.id) === current)) select.value = current;
             if (!matches.length) {
                 document.getElementById('cl-req').textContent = 'Jenis surat tidak ditemukan.';
+                fillClassification(null);
+                document.getElementById('cl-body').value = '';
+                updateLetterPreview();
                 return;
             }
             onTemplateChanged();
@@ -1569,8 +1575,9 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
 
         function onTemplateChanged() {
             const tplId = parseInt(document.getElementById('cl-template').value, 10);
-            const tpl = state.templates.find(t => t.id === tplId) || state.templates[0];
+            const tpl = state.templates.find(t => t.id === tplId);
             fillClassification(tpl);
+            if (!tpl) return;
             document.getElementById('cl-req').innerHTML = `<strong>Persyaratan:</strong> ${tpl.requirements}`;
             document.getElementById('cl-body').value = tpl.body_template;
             updateLetterPreview();
@@ -1788,6 +1795,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                         throw new Error('Nomor telah diproses, tetapi arsip belum selesai diperbarui. Jangan terbitkan ulang; periksa arsip database. ' + updateErr.message);
                     }
                     state.draftLetter = null;
+                    state.editDraft = null;
                     showToast(`Surat berhasil diterbitkan dengan nomor: ${assigned}`, 'success');
                 } else {
                     showToast('Draft surat berhasil disimpan. Draft dapat dilanjutkan tanpa membuat arsip draft baru.', 'success');
@@ -1972,11 +1980,11 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                     <th class="px-4 py-3">Tanggal</th>
                                     <th class="px-4 py-3">Nama Pemohon</th>
                                     <th class="px-4 py-3">Jenis Surat</th>
-                                    <th class="px-4 py-3">Status</th>
+                                    <th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                ${state.letters.length === 0 ? `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada arsip surat di database.</td></tr>` :
+                                ${state.letters.length === 0 ? `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada arsip surat di database.</td></tr>` :
                                 state.letters.map(l => `
                                     <tr>
                                         <td class="px-4 py-3 font-mono text-xs font-semibold">${l.letter_number || '-'}</td>
@@ -1984,6 +1992,7 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                                         <td class="px-4 py-3 font-medium">${l.resident_name}</td>
                                         <td class="px-4 py-3 text-xs">${l.letter_type_name}</td>
                                         <td class="px-4 py-3">${statusBadge(l.status)}</td>
+                                        <td class="px-4 py-3">${l.status === 'DRAFT' ? `<button class="text-blue-700 font-semibold" onclick="editDraft('${escHtml(String(l.id))}')">Edit</button> <button class="text-red-700 font-semibold" onclick="deleteDraft('${escHtml(String(l.id))}')">Hapus</button>` : 'Terbit / arsip'}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -1991,6 +2000,69 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
                     </div>
                 </div>
             `;
+        }
+
+        function editDraft(id) {
+            const l = state.letters.find(x => String(x.id) === String(id) && x.status === 'DRAFT');
+            if (!l) return showToast('Draft tidak ditemukan.', 'error');
+            state.editDraft = l; state.draftLetter = l; navigate('create-letter');
+        }
+        function restoreDraftForm(l) {
+            const select = document.getElementById('cl-template');
+            if (!select || !Array.from(select.options).some(o => String(o.value) === String(l.template_id))) {
+                showToast('Jenis surat draft tidak tersedia di katalog.', 'warning'); return;
+            }
+            select.value = String(l.template_id); onTemplateChanged();
+            const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value || ''; };
+            set('cl-nik', l.resident_nik); set('cl-name', l.resident_name); set('cl-purpose', l.purpose);
+            set('cl-date', l.issue_date); set('cl-paper', l.paper_size); set('cl-resident', l.resident_id);
+            const doc = new DOMParser().parseFromString(l.content_html || '', 'text/html');
+            const rows = Array.from(doc.querySelectorAll('tr'));
+            for (const row of rows) {
+                const cells = row.querySelectorAll('td'); if (cells.length !== 3) continue;
+                const label = cells[0].textContent.trim(); const val = cells[2].textContent.trim();
+                const ids = {'Tempat/Tgl Lahir':'cl-ttl','Jenis Kelamin':'cl-gender','Pekerjaan':'cl-job','Alamat':'cl-address'};
+                if (ids[label]) set(ids[label], val);
+            }
+            const paragraphs = Array.from(doc.querySelectorAll('p'));
+            const body = paragraphs.find(p => !p.textContent.includes('Demikian surat keterangan ini'));
+            if (body) set('cl-body', body.textContent.trim());
+            updateLetterPreview();
+            showToast('Draft dibuka untuk diedit. Simpan kembali setelah selesai.', 'success');
+        }
+        async function deleteDraft(id) {
+            const l = state.letters.find(x => String(x.id) === String(id) && x.status === 'DRAFT');
+            if (!l || !state.dbConnected) return;
+            if (!confirm('Hapus draft ini secara permanen?')) return;
+            const {data,error} = await state.supabase.from('letters').delete().eq('id',l.id).eq('status','DRAFT').select('id');
+            if (error || !data?.length) return showToast('Draft gagal dihapus: ' + (error?.message || 'Periksa izin atau status surat.'), 'error');
+            if (state.draftLetter?.id === l.id) { state.draftLetter = null; state.editDraft = null; }
+            await loadAllData(); renderPage(); showToast('Draft dihapus.', 'success');
+        }
+        async function backupLetters() {
+            if (!state.dbConnected) return showToast('Database belum terhubung.', 'error');
+            const {data,error} = await state.supabase.from('letters').select('*');
+            if (error) return showToast(error.message, 'error');
+            const blob = new Blob([JSON.stringify({format:'sipeswa-letters-v1', date:new Date().toISOString(), letters:data},null,2)], {type:'application/json'});
+            const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href=url; a.download='backup-sipeswa-surat-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+        }
+        async function restoreLetters(input) {
+            const file = input.files[0]; if (!file) return;
+            try {
+                if (!state.dbConnected) throw new Error('Database belum terhubung.');
+                const b = JSON.parse(await file.text());
+                if (b.format !== 'sipeswa-letters-v1' || !Array.isArray(b.letters)) throw new Error('Format backup tidak sesuai.');
+                if (!confirm('Pulihkan surat yang ID-nya belum ada? Tidak menimpa data dan tidak mengubah E-Penomoran.')) return;
+                let count = 0;
+                for (const l of b.letters) {
+                    if (!l || l.id == null || !['DRAFT','TERBIT','DIBATALKAN','PROSES'].includes(l.status)) throw new Error('Data surat tidak valid.');
+                    const {data:existing,error:readErr} = await state.supabase.from('letters').select('id').eq('id',l.id).maybeSingle();
+                    if (readErr) throw readErr;
+                    if (!existing) { const {error} = await state.supabase.from('letters').insert(l); if (error) throw error; count++; }
+                }
+                await loadAllData(); showToast('Restore selesai: '+count+' surat ditambahkan.', 'success');
+            } catch(e) { await loadAllData(); showToast('Restore terhenti (sebagian data mungkin sudah masuk): '+(e.message || e), 'error'); }
+            finally { input.value=''; }
         }
 
         // =========================================================================
@@ -2079,6 +2151,12 @@ body.theme-gradient .bg-pemdes-900, body.theme-gradient .bg-pemdes-950 { backgro
         // =========================================================================
         function renderSettings(el) {
             el.innerHTML = `
+                <div class="bg-white rounded-2xl border p-5 mb-4 space-y-3">
+                    <h3 class="font-bold">Backup & Restore Arsip SIPESWA</h3>
+                    <p class="text-sm">Cadangan tabel surat SIPESWA saja, bukan data penduduk atau E-Penomoran. Simpan file di tempat aman karena berisi data pribadi.</p>
+                    <button onclick="backupLetters()" class="bg-blue-700 text-white rounded-xl px-4 py-2">Download Backup Surat</button>
+                    <label class="block text-sm">Restore surat yang belum ada (tidak menimpa arsip): <input type="file" accept=".json,application/json" onchange="restoreLetters(this)"></label>
+                </div>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <h3 class="font-bold text-pemdes-900 text-lg flex items-center gap-2"><i data-lucide="building-2" class="w-5 h-5"></i> Identitas Desa & Pejabat</h3>
